@@ -54,70 +54,82 @@ export const INGESTION_STAGES: PipelineStage[] = [
 
 interface IngestionPipelineTrackerProps {
   fileName?: string;
+  isComplete?: boolean;
   className?: string;
 }
 
 export function IngestionPipelineTracker({
   fileName = "Enterprise Document.pdf",
+  isComplete = false,
   className = "",
 }: IngestionPipelineTrackerProps) {
   const [activeStage, setActiveStage] = useState(1);
-  const [progress, setProgress] = useState(15);
+  const [progress, setProgress] = useState(18);
 
   useEffect(() => {
+    if (isComplete) {
+      setActiveStage(5);
+      setProgress(100);
+      return;
+    }
+
     setActiveStage(1);
-    setProgress(15);
+    setProgress(18);
 
     const timers: NodeJS.Timeout[] = [];
 
     timers.push(
       setTimeout(() => {
         setActiveStage(2);
-        setProgress(35);
-      }, 700)
+        setProgress(40);
+      }, 600)
     );
 
     timers.push(
       setTimeout(() => {
         setActiveStage(3);
-        setProgress(60);
-      }, 1500)
+        setProgress(65);
+      }, 1400)
     );
 
     timers.push(
       setTimeout(() => {
         setActiveStage(4);
-        setProgress(85);
-      }, 2400)
+        setProgress(88);
+      }, 2200)
     );
 
     timers.push(
       setTimeout(() => {
         setActiveStage(5);
         setProgress(96);
-      }, 3300)
+      }, 3000)
     );
 
     return () => timers.forEach(clearTimeout);
-  }, []);
+  }, [isComplete]);
 
   return (
     <div
-      className={`w-full rounded-2xl bg-white/95 dark:bg-slate-950/90 border border-slate-200 dark:border-indigo-500/30 p-4 sm:p-5 shadow-xl dark:shadow-2xl backdrop-blur-md space-y-4 select-none transition-colors duration-200 ${className}`}
+      className={`w-full rounded-2xl bg-white/95 dark:bg-slate-950/90 border border-indigo-500/30 dark:border-indigo-500/40 p-4 sm:p-5 shadow-xl dark:shadow-2xl backdrop-blur-md space-y-4 select-none transition-all duration-300 animate-in fade-in slide-in-from-top-3 ${className}`}
     >
       {/* Top Header: File info, stage count & live progress */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-white/10">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 animate-spin" style={{ animationDuration: "5s" }} />
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isComplete ? "bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/30" : "bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30"}`}>
+            {isComplete ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 animate-spin" style={{ animationDuration: "5s" }} />
+            )}
           </div>
           <div className="min-w-0 text-left">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
-                Live Ingestion Pipeline
+              <span className={`text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded font-bold ${isComplete ? "bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30" : "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30"}`}>
+                {isComplete ? "Ingestion Complete" : "Live Ingestion Pipeline"}
               </span>
-              <span className="text-[11px] font-mono font-semibold text-blue-600 dark:text-cyan-400">
-                Stage {activeStage}/5
+              <span className={`text-[11px] font-mono font-semibold ${isComplete ? "text-emerald-600 dark:text-emerald-400" : "text-blue-600 dark:text-cyan-400"}`}>
+                {isComplete ? "All 5 Stages Verified" : `Stage ${activeStage}/5`}
               </span>
             </div>
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate max-w-[220px] xs:max-w-xs sm:max-w-sm md:max-w-md mt-0.5" title={fileName}>
@@ -130,11 +142,11 @@ export function IngestionPipelineTracker({
         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
           <div className="w-24 sm:w-32 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-white/5">
             <div
-              className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500 transition-all duration-500 ease-out"
+              className={`h-full transition-all duration-500 ease-out ${isComplete ? "bg-emerald-500" : "bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500"}`}
               style={{ width: `${progress}%` }}
             />
           </div>
-          <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 w-9 text-right">
+          <span className={`text-xs font-mono font-bold w-9 text-right ${isComplete ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300"}`}>
             {progress}%
           </span>
         </div>
@@ -144,9 +156,9 @@ export function IngestionPipelineTracker({
       <div className="hidden md:grid grid-cols-5 gap-2 relative pt-1">
         {INGESTION_STAGES.map((stage) => {
           const Icon = stage.icon;
-          const isDone = stage.id < activeStage;
-          const isCurrent = stage.id === activeStage;
-          const isPending = stage.id > activeStage;
+          const isDone = isComplete || stage.id < activeStage;
+          const isCurrent = !isComplete && stage.id === activeStage;
+          const isPending = !isComplete && stage.id > activeStage;
 
           return (
             <div
@@ -204,9 +216,9 @@ export function IngestionPipelineTracker({
       <div className="flex md:hidden flex-col gap-2 relative pt-1 text-left">
         {INGESTION_STAGES.map((stage) => {
           const Icon = stage.icon;
-          const isDone = stage.id < activeStage;
-          const isCurrent = stage.id === activeStage;
-          const isPending = stage.id > activeStage;
+          const isDone = isComplete || stage.id < activeStage;
+          const isCurrent = !isComplete && stage.id === activeStage;
+          const isPending = !isComplete && stage.id > activeStage;
 
           return (
             <div
@@ -259,7 +271,7 @@ export function IngestionPipelineTracker({
                         : "text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800"
                     }`}
                   >
-                    {isDone ? "Done" : isCurrent ? "Processing..." : "Queued"}
+                    {isDone ? "Verified" : isCurrent ? "Processing..." : "Queued"}
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
@@ -274,11 +286,11 @@ export function IngestionPipelineTracker({
       {/* Micro Telemetry Footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800/80 text-[10px] font-mono text-slate-500 dark:text-slate-400">
         <div className="flex items-center gap-1.5">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-cyan-400 animate-ping" />
+          <span className={`inline-block w-1.5 h-1.5 rounded-full ${isComplete ? "bg-emerald-500" : "bg-cyan-500 animate-ping"}`} />
           <span>Vector Partition: pgvector_1536</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>Worker: Background Task</span>
+          <span>Worker: Background Ingestion Task</span>
         </div>
       </div>
     </div>

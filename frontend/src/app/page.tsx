@@ -397,6 +397,8 @@ export default function DashboardPage() {
   const [docViewMode, setDocViewMode] = useState<"table" | "graph">("table");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState<string>("Enterprise Document.pdf");
+  const [activePipelineFile, setActivePipelineFile] = useState<string | null>(null);
+  const [isPipelineComplete, setIsPipelineComplete] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1079,14 +1081,24 @@ export default function DashboardPage() {
 
     setUploadError(null);
     setUploadingFileName(file.name);
+    setActivePipelineFile(file.name);
+    setIsPipelineComplete(false);
     setIsUploading(true);
 
     try {
       await api.uploadDocument(file);
       await loadDocuments();
       if (fileInputRef.current) fileInputRef.current.value = "";
+      setIsPipelineComplete(true);
+      // Keep visible for 2 seconds to celebrate completion, then cleanly dismiss
+      setTimeout(() => {
+        setActivePipelineFile(null);
+        setIsPipelineComplete(false);
+      }, 2200);
     } catch (err: unknown) {
       setUploadError((err as Error).message || "Failed to upload document");
+      setActivePipelineFile(null);
+      setIsPipelineComplete(false);
     } finally {
       setIsUploading(false);
     }
@@ -1802,80 +1814,97 @@ const loadChatSessions = async () => {
                     className="hidden"
                   />
 
-                  {isUploading ? (
-                    <div className="relative z-10 w-full py-1">
-                      <IngestionPipelineTracker
-                        fileName={uploadingFileName}
-                      />
-                    </div>
-                  ) : (
-                    <div className="relative z-10 flex flex-col items-center">
-                      {/* Levitating Upload Cloud with Radial Pulse Wave */}
-                      <div className="relative mb-3 flex items-center justify-center">
-                        <span className="absolute w-12 h-12 rounded-xl bg-blue-500/20 dark:bg-indigo-500/25 opacity-0 group-hover:opacity-100 group-hover:animate-ping pointer-events-none" />
-                        <div
-                          className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 group-hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)] ${
-                            isDragging
-                              ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110"
-                              : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
-                          }`}
-                        >
+                  <div className="relative z-10 flex flex-col items-center">
+                    {/* Levitating Upload Cloud with Radial Pulse Wave */}
+                    <div className="relative mb-3 flex items-center justify-center">
+                      <span className="absolute w-12 h-12 rounded-xl bg-blue-500/20 dark:bg-indigo-500/25 opacity-0 group-hover:opacity-100 group-hover:animate-ping pointer-events-none" />
+                      <div
+                        className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 group-hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)] ${
+                          isDragging
+                            ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110"
+                            : isUploading
+                            ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 animate-pulse"
+                            : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        {isUploading ? (
+                          <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-indigo-400" />
+                        ) : (
                           <UploadCloud className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
-                        </div>
-                      </div>
-
-                      {isDragging ? (
-                        <div className="space-y-1">
-                          <p className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                            Release to start ingestion
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Header will be validated and queued for chunk vectorization
-                          </p>
-                        </div>
-                      ) : documents.length >= 5 ? (
-                        <div className="space-y-1">
-                          <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                            Plan Quota Reached (5/5 Documents)
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Free tier limit reached. Remove an existing document below to ingest a new one.
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-1.5">
-                          <p className="text-sm font-bold text-slate-900 dark:text-white">
-                            Drop enterprise PDF here, or{" "}
-                            <span className="text-blue-600 dark:text-indigo-400 underline decoration-indigo-400/40 underline-offset-4 cursor-pointer font-bold hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
-                              browse files
-                            </span>
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Strict <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">%PDF-</span> magic-byte validation with SHA-256 deduplication
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Micro specification chips with live glowing indicators */}
-                      <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-4 border-t border-slate-200/60 dark:border-white/[0.06] text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
-                          PDF format
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
-                          Max 10 MB
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-cyan-500/20 text-slate-700 dark:text-slate-300 hover:border-cyan-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
-                          <span className="glow-dot-cyan"></span>
-                          1536-dim pgvector
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-emerald-500/20 text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
-                          <span className="glow-dot-emerald"></span>
-                          SHA-256 Verified
-                        </span>
+                        )}
                       </div>
                     </div>
-                  )}
+
+                    {isDragging ? (
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-blue-600 dark:text-blue-400">
+                          Release to start ingestion
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Header will be validated and queued for chunk vectorization
+                        </p>
+                      </div>
+                    ) : isUploading ? (
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-blue-600 dark:text-indigo-400">
+                          Ingesting and processing payload...
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate max-w-sm">
+                          {uploadingFileName}
+                        </p>
+                      </div>
+                    ) : documents.length >= 5 ? (
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                          Plan Quota Reached (5/5 Documents)
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Free tier limit reached. Remove an existing document below to ingest a new one.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
+                          Drop enterprise PDF here, or{" "}
+                          <span className="text-blue-600 dark:text-indigo-400 underline decoration-indigo-400/40 underline-offset-4 cursor-pointer font-bold hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
+                            browse files
+                          </span>
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Strict <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">%PDF-</span> magic-byte validation with SHA-256 deduplication
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Micro specification chips with live glowing indicators */}
+                    <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-4 border-t border-slate-200/60 dark:border-white/[0.06] text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
+                        PDF format
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
+                        Max 10 MB
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-cyan-500/20 text-slate-700 dark:text-slate-300 hover:border-cyan-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
+                        <span className="glow-dot-cyan"></span>
+                        1536-dim pgvector
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-emerald-500/20 text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
+                        <span className="glow-dot-emerald"></span>
+                        SHA-256 Verified
+                      </span>
+                    </div>
+                  </div>
                 </div>
+
+                {/* Live 5-Stage Ingestion Pipeline Tracker directly below dropzone while ingesting */}
+                {activePipelineFile && (
+                  <div className="pt-2 animate-in fade-in slide-in-from-top-3 duration-300">
+                    <IngestionPipelineTracker
+                      fileName={activePipelineFile}
+                      isComplete={isPipelineComplete}
+                    />
+                  </div>
+                )}
               </div>
             ) : (
               <div className="card-depth-3d p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
