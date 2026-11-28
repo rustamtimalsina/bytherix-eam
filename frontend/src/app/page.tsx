@@ -1884,18 +1884,18 @@ const loadChatSessions = async () => {
                   <button
                     type="button"
                     onClick={() => setShowPipelineArchitecture(!showPipelineArchitecture)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono text-slate-600 dark:text-indigo-300 hover:text-indigo-600 dark:hover:text-white bg-slate-100/90 dark:bg-indigo-500/10 hover:bg-slate-200 dark:hover:bg-indigo-500/20 border border-slate-200 dark:border-indigo-500/25 transition-all cursor-pointer shadow-xs select-none"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono text-slate-700 dark:text-indigo-300 hover:text-indigo-600 dark:hover:text-white bg-white dark:bg-indigo-500/10 hover:bg-slate-50 dark:hover:bg-indigo-500/20 border border-slate-200 dark:border-indigo-500/25 transition-all cursor-pointer shadow-xs select-none"
                   >
-                    <Sparkles className="w-3 h-3 text-indigo-500 dark:text-cyan-400" />
+                    <Sparkles className="w-3 h-3 text-indigo-600 dark:text-cyan-400" />
                     <span>{showPipelineArchitecture ? "Hide Ingestion Architecture" : "⚡ Inspect 5-Stage Vector Ingestion Pipeline"}</span>
                   </button>
                 </div>
 
-                {/* Collapsible Architecture Visualizer */}
+                {/* Collapsible Architecture Visualizer with Dock Clearance */}
                 {showPipelineArchitecture && !isUploading && (
-                  <div className="pt-1 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="pt-1 pb-4 mb-8 animate-in fade-in slide-in-from-top-2 duration-300">
                     <IngestionPipelineTracker
-                      fileName="Architecture Overview: 1536-dim pgvector Ingestion"
+                      fileName="1536-dim pgvector Ingestion Architecture"
                       isUploading={false}
                     />
                   </div>
