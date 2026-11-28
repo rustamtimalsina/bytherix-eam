@@ -125,6 +125,19 @@ html.light body {
   animation: gradient 8s linear infinite;
 }
 
+@keyframes text-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.animate-text-shimmer {
+  animation: text-shimmer var(--base-duration, 2.8s) infinite linear;
+}
+
 .glow-dot-emerald {
   display: inline-block;
   width: 5px;

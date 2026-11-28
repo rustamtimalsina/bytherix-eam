@@ -104,6 +104,7 @@ import { EnterpriseRoiCard } from "@/components/EnterpriseRoiCard";
 import { RoleSimulatorBar, SimulatedRoleType } from "@/components/RoleSimulatorBar";
 import { AnimatedGradientText } from "@/components/AnimatedGradientText";
 import { TextBlurReveal } from "@/components/TextBlurReveal";
+import { TextShimmer } from "@/components/TextShimmer";
 import { IngestionPipelineTracker } from "@/components/IngestionPipelineTracker";
 import { RAGEvalData } from "@/lib/api";
 
@@ -1772,10 +1773,13 @@ const loadChatSessions = async () => {
                 </span>
               </AnimatedGradientText>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                <TextBlurReveal
-                  text="Enterprise Knowledge Library"
-                  className="bg-gradient-to-r from-slate-900 via-indigo-600 to-slate-900 dark:from-white dark:via-indigo-200 dark:to-white bg-clip-text text-transparent"
-                />
+                <TextShimmer
+                  as="span"
+                  duration={2.8}
+                  className="font-extrabold tracking-tight"
+                >
+                  Enterprise Knowledge Library
+                </TextShimmer>
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto">
                 Grounded PDF ingestion with 1536-dimensional pgvector embeddings and cryptographic SHA-256 deduplication.
