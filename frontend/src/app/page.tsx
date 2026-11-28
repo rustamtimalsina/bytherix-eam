@@ -104,6 +104,7 @@ import { EnterpriseRoiCard } from "@/components/EnterpriseRoiCard";
 import { RoleSimulatorBar, SimulatedRoleType } from "@/components/RoleSimulatorBar";
 import { AnimatedGradientText } from "@/components/AnimatedGradientText";
 import { TextBlurReveal } from "@/components/TextBlurReveal";
+import { IngestionPipelineTracker } from "@/components/IngestionPipelineTracker";
 import { RAGEvalData } from "@/lib/api";
 
 const TASK_TYPE_OPTIONS = [
@@ -395,6 +396,8 @@ export default function DashboardPage() {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [docViewMode, setDocViewMode] = useState<"table" | "graph">("table");
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadingFileName, setUploadingFileName] = useState<string>("Enterprise Document.pdf");
+  const [showPipelineArchitecture, setShowPipelineArchitecture] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1076,6 +1079,7 @@ export default function DashboardPage() {
     }
 
     setUploadError(null);
+    setUploadingFileName(file.name);
     setIsUploading(true);
 
     try {
@@ -1773,111 +1777,129 @@ const loadChatSessions = async () => {
 
             {/* Precision Ingestion Dropzone */}
             {canUploadDocs ? (
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`relative group rounded-2xl border-2 border-dashed transition-all duration-300 cursor-pointer overflow-hidden p-6 sm:p-9 text-center ${
-                  isDragging
-                    ? "border-blue-500 dark:border-indigo-400 bg-blue-50/80 dark:bg-indigo-950/25 scale-[0.99]"
-                    : "border-slate-300/80 dark:border-white/15 hover:border-slate-400 dark:hover:border-white/30 bg-white/90 dark:bg-[#0c1222]/80 backdrop-blur-md hover:bg-white dark:hover:bg-[#0c1222]"
-                }`}
-                style={{
-                  boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.06)",
-                }}
-              >
-                {/* Subtle top spotlight glow on hover */}
-                <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-36 bg-gradient-to-b from-blue-500/10 dark:from-indigo-500/15 to-transparent rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+              <div className="space-y-3">
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`relative group rounded-2xl border-2 border-dashed transition-all duration-300 cursor-pointer overflow-hidden p-6 sm:p-9 text-center ${
+                    isDragging
+                      ? "border-blue-500 dark:border-indigo-400 bg-blue-50/80 dark:bg-indigo-950/25 scale-[0.99]"
+                      : "border-slate-300/80 dark:border-white/15 hover:border-slate-400 dark:hover:border-white/30 bg-white/90 dark:bg-[#0c1222]/80 backdrop-blur-md hover:bg-white dark:hover:bg-[#0c1222]"
+                  }`}
+                  style={{
+                    boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.06)",
+                  }}
+                >
+                  {/* Subtle top spotlight glow on hover */}
+                  <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-36 bg-gradient-to-b from-blue-500/10 dark:from-indigo-500/15 to-transparent rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
 
-                <div className="relative z-10 flex flex-col items-center">
-                  {/* Levitating Upload Cloud with Radial Pulse Wave */}
-                  <div className="relative mb-3 flex items-center justify-center">
-                    <span className="absolute w-12 h-12 rounded-xl bg-blue-500/20 dark:bg-indigo-500/25 opacity-0 group-hover:opacity-100 group-hover:animate-ping pointer-events-none" />
-                    <div
-                      className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 group-hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)] ${
-                        isDragging
-                          ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110"
-                          : isUploading
-                          ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 animate-pulse"
-                          : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
-                      }`}
-                    >
-                      {isUploading ? (
-                        <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-indigo-400" />
-                      ) : (
-                        <UploadCloud className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
-                      )}
-                    </div>
-                  </div>
-
-                  {isDragging ? (
-                    <div className="space-y-1">
-                      <p className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                        Release to start ingestion
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Header will be validated and queued for chunk vectorization
-                      </p>
-                    </div>
-                  ) : isUploading ? (
-                    <div className="space-y-1">
-                      <p className="text-sm font-bold text-blue-600 dark:text-indigo-400">
-                        Ingesting and validating %PDF- header...
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Generating 1536-dimensional vector embeddings via pgvector
-                      </p>
-                    </div>
-                  ) : documents.length >= 5 ? (
-                    <div className="space-y-1">
-                      <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                        Plan Quota Reached (5/5 Documents)
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Free tier limit reached. Remove an existing document below to ingest a new one.
-                      </p>
+                  {isUploading ? (
+                    <div className="relative z-10 w-full py-1">
+                      <IngestionPipelineTracker
+                        fileName={uploadingFileName}
+                        isUploading={isUploading}
+                      />
                     </div>
                   ) : (
-                    <div className="space-y-1.5">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
-                        Drop enterprise PDF here, or{" "}
-                        <span className="text-blue-600 dark:text-indigo-400 underline decoration-indigo-400/40 underline-offset-4 cursor-pointer font-bold hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
-                          browse files
+                    <div className="relative z-10 flex flex-col items-center">
+                      {/* Levitating Upload Cloud with Radial Pulse Wave */}
+                      <div className="relative mb-3 flex items-center justify-center">
+                        <span className="absolute w-12 h-12 rounded-xl bg-blue-500/20 dark:bg-indigo-500/25 opacity-0 group-hover:opacity-100 group-hover:animate-ping pointer-events-none" />
+                        <div
+                          className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 group-hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)] ${
+                            isDragging
+                              ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110"
+                              : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          <UploadCloud className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
+                        </div>
+                      </div>
+
+                      {isDragging ? (
+                        <div className="space-y-1">
+                          <p className="text-sm font-bold text-blue-600 dark:text-blue-400">
+                            Release to start ingestion
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Header will be validated and queued for chunk vectorization
+                          </p>
+                        </div>
+                      ) : documents.length >= 5 ? (
+                        <div className="space-y-1">
+                          <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                            Plan Quota Reached (5/5 Documents)
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Free tier limit reached. Remove an existing document below to ingest a new one.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <p className="text-sm font-bold text-slate-900 dark:text-white">
+                            Drop enterprise PDF here, or{" "}
+                            <span className="text-blue-600 dark:text-indigo-400 underline decoration-indigo-400/40 underline-offset-4 cursor-pointer font-bold hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
+                              browse files
+                            </span>
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Strict <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">%PDF-</span> magic-byte validation with SHA-256 deduplication
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Micro specification chips with live glowing indicators */}
+                      <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-4 border-t border-slate-200/60 dark:border-white/[0.06] text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
+                          PDF format
                         </span>
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Strict <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">%PDF-</span> magic-byte validation with SHA-256 deduplication
-                      </p>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
+                          Max 10 MB
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-cyan-500/20 text-slate-700 dark:text-slate-300 hover:border-cyan-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
+                          <span className="glow-dot-cyan"></span>
+                          1536-dim pgvector
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-emerald-500/20 text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
+                          <span className="glow-dot-emerald"></span>
+                          SHA-256 Verified
+                        </span>
+                      </div>
                     </div>
                   )}
-
-                  {/* Micro specification chips with live glowing indicators */}
-                  <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-4 border-t border-slate-200/60 dark:border-white/[0.06] text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
-                      PDF format
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
-                      Max 10 MB
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-cyan-500/20 text-slate-700 dark:text-slate-300 hover:border-cyan-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
-                      <span className="glow-dot-cyan"></span>
-                      1536-dim pgvector
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-emerald-500/20 text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
-                      <span className="glow-dot-emerald"></span>
-                      SHA-256 Verified
-                    </span>
-                  </div>
                 </div>
+
+                {/* Pipeline Architecture Toggle Pill */}
+                <div className="flex justify-center -mt-1 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowPipelineArchitecture(!showPipelineArchitecture)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono text-slate-600 dark:text-indigo-300 hover:text-indigo-600 dark:hover:text-white bg-slate-100/90 dark:bg-indigo-500/10 hover:bg-slate-200 dark:hover:bg-indigo-500/20 border border-slate-200 dark:border-indigo-500/25 transition-all cursor-pointer shadow-xs select-none"
+                  >
+                    <Sparkles className="w-3 h-3 text-indigo-500 dark:text-cyan-400" />
+                    <span>{showPipelineArchitecture ? "Hide Ingestion Architecture" : "⚡ Inspect 5-Stage Vector Ingestion Pipeline"}</span>
+                  </button>
+                </div>
+
+                {/* Collapsible Architecture Visualizer */}
+                {showPipelineArchitecture && !isUploading && (
+                  <div className="pt-1 animate-in fade-in slide-in-from-top-2 duration-300">
+                    <IngestionPipelineTracker
+                      fileName="Architecture Overview: 1536-dim pgvector Ingestion"
+                      isUploading={false}
+                    />
+                  </div>
+                )}
               </div>
             ) : (
               <div className="card-depth-3d p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
