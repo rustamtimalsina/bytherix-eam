@@ -102,6 +102,8 @@ import { ApiKeyUsageCard } from "@/components/ApiKeyUsageCard";
 import { ModelDriftMonitorCard } from "@/components/ModelDriftMonitorCard";
 import { EnterpriseRoiCard } from "@/components/EnterpriseRoiCard";
 import { RoleSimulatorBar, SimulatedRoleType } from "@/components/RoleSimulatorBar";
+import { AnimatedGradientText } from "@/components/AnimatedGradientText";
+import { TextBlurReveal } from "@/components/TextBlurReveal";
 import { RAGEvalData } from "@/lib/api";
 
 const TASK_TYPE_OPTIONS = [
@@ -1461,15 +1463,15 @@ const loadChatSessions = async () => {
           <div className="h-4 w-px bg-slate-300 dark:bg-white/10 mx-0.5 sm:mx-1.5 hidden md:block" />
 
           {/* Active Tenant Capsule */}
-          <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[11px] sm:text-xs text-slate-700 dark:text-slate-300" title={`Tenant: ${organizationId || 'Workspace'}`}>
+          <div className="hidden sm:flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[11px] sm:text-xs text-slate-700 dark:text-slate-300" title={`Tenant: ${organizationId || 'Workspace'}`}>
             <Layers className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
             <span className="font-mono font-semibold text-slate-900 dark:text-white truncate max-w-[55px] sm:max-w-[90px] md:max-w-none">
               {organizationId ? `${organizationId.slice(0, 6)}...` : "Tenant"}
             </span>
           </div>
 
-          {/* Role Badge - Compact & Clean */}
-          <div className="hidden min-[420px]:flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
+          {/* Role Badge - Visible on Mobile & Desktop */}
+          <div className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
             <span className="relative flex h-2 w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -1530,9 +1532,9 @@ const loadChatSessions = async () => {
           )}
         </div>
 
-        {/* Right Nav Actions - Profile Visible Everywhere */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          {/* Interactive Enterprise Role Simulator */}
+        {/* Right Nav Actions - Clean Responsive Header */}
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          {/* Interactive Enterprise Role Simulator (Mobile & Desktop) */}
           <RoleSimulatorBar
             realRole={role || "organization_owner"}
             simulatedRole={simulatedRole}
@@ -1553,12 +1555,12 @@ const loadChatSessions = async () => {
             </kbd>
           </button>
 
-          {/* User Identity Capsule with Email (Always visible on mobile & desktop) */}
+          {/* User Identity Capsule with Email (Avatar on mobile, Full name on desktop) */}
           <div className="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100/90 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 shrink-0">
             <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-[10px] shrink-0 shadow-sm">
               {user?.full_name ? user.full_name.slice(0, 2).toUpperCase() : user?.email ? user.email.slice(0, 2).toUpperCase() : "U"}
             </div>
-            <div className="text-left leading-tight hidden xs:block min-[360px]:block">
+            <div className="text-left leading-tight hidden md:block">
               <p className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white truncate max-w-[85px] sm:max-w-[130px] md:max-w-[180px]" title={user?.full_name || "User"}>
                 {user?.full_name || "Rustam"}
               </p>
@@ -1739,12 +1741,21 @@ const loadChatSessions = async () => {
           <div className="space-y-6 pb-32 sm:pb-36">
             {/* Header */}
             <div className="text-center space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 dark:bg-indigo-500/15 border border-blue-500/20 dark:border-indigo-500/30 text-[11px] font-mono font-bold text-blue-600 dark:text-indigo-400 mb-1">
-                <Database className="w-3 h-3" />
-                <span>KNOWLEDGE INGESTION ENGINE</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Enterprise Knowledge Library
+              <AnimatedGradientText className="mb-1">
+                <span className="relative flex h-2 w-2 mr-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+                </span>
+                <Database className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400 mr-2" />
+                <span className="tracking-wider font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                  KNOWLEDGE INGESTION ENGINE
+                </span>
+              </AnimatedGradientText>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                <TextBlurReveal
+                  text="Enterprise Knowledge Library"
+                  className="bg-gradient-to-r from-slate-900 via-indigo-600 to-slate-900 dark:from-white dark:via-indigo-200 dark:to-white bg-clip-text text-transparent"
+                />
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto">
                 Grounded PDF ingestion with 1536-dimensional pgvector embeddings and cryptographic SHA-256 deduplication.
@@ -1788,20 +1799,24 @@ const loadChatSessions = async () => {
                 />
 
                 <div className="relative z-10 flex flex-col items-center">
-                  <div
-                    className={`w-12 h-12 rounded-xl flex items-center justify-center mb-3 transition-transform duration-300 group-hover:scale-105 ${
-                      isDragging
-                        ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110"
-                        : isUploading
-                        ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 animate-pulse"
-                        : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
-                    }`}
-                  >
-                    {isUploading ? (
-                      <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-indigo-400" />
-                    ) : (
-                      <UploadCloud className="w-5 h-5" />
-                    )}
+                  {/* Levitating Upload Cloud with Radial Pulse Wave */}
+                  <div className="relative mb-3 flex items-center justify-center">
+                    <span className="absolute w-12 h-12 rounded-xl bg-blue-500/20 dark:bg-indigo-500/25 opacity-0 group-hover:opacity-100 group-hover:animate-ping pointer-events-none" />
+                    <div
+                      className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 group-hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)] ${
+                        isDragging
+                          ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110"
+                          : isUploading
+                          ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 animate-pulse"
+                          : "bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {isUploading ? (
+                        <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-indigo-400" />
+                      ) : (
+                        <UploadCloud className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
+                      )}
+                    </div>
                   </div>
 
                   {isDragging ? (
@@ -1834,7 +1849,10 @@ const loadChatSessions = async () => {
                   ) : (
                     <div className="space-y-1.5">
                       <p className="text-sm font-bold text-slate-900 dark:text-white">
-                        Drop enterprise PDF here, or <span className="text-blue-600 dark:text-indigo-400 underline decoration-indigo-400/40 underline-offset-4">browse files</span>
+                        Drop enterprise PDF here, or{" "}
+                        <span className="text-blue-600 dark:text-indigo-400 underline decoration-indigo-400/40 underline-offset-4 cursor-pointer font-bold hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
+                          browse files
+                        </span>
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Strict <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">%PDF-</span> magic-byte validation with SHA-256 deduplication
@@ -1842,18 +1860,20 @@ const loadChatSessions = async () => {
                     </div>
                   )}
 
-                  {/* Micro specification chips */}
+                  {/* Micro specification chips with live glowing indicators */}
                   <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-4 border-t border-slate-200/60 dark:border-white/[0.06] text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06]">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
                       PDF format
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06]">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/20 hover:scale-105 transition-all cursor-default">
                       Max 10 MB
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06]">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-cyan-500/20 text-slate-700 dark:text-slate-300 hover:border-cyan-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
+                      <span className="glow-dot-cyan"></span>
                       1536-dim pgvector
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06]">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-white/[0.04] border border-emerald-500/20 text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 hover:scale-105 transition-all cursor-default shadow-xs">
+                      <span className="glow-dot-emerald"></span>
                       SHA-256 Verified
                     </span>
                   </div>

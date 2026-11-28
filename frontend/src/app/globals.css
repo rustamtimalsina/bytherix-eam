@@ -85,6 +85,64 @@ html.light body {
   50% { transform: translateY(-4px); }
 }
 
+@keyframes shimmer-sweep {
+  0% {
+    background-position: calc(-100% - var(--shimmer-width, 100px)) 0;
+  }
+  100% {
+    background-position: calc(100% + var(--shimmer-width, 100px)) 0;
+  }
+}
+
+.animate-shimmer-sweep {
+  animation: shimmer-sweep 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-gradient-flow {
+  background-size: 200% auto;
+  animation: gradient-flow 6s ease infinite;
+}
+
+@keyframes gradient {
+  to {
+    background-position: var(--bg-size, 300%) 0;
+  }
+}
+
+.animate-gradient {
+  animation: gradient 8s linear infinite;
+}
+
+.glow-dot-emerald {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  box-shadow: 0 0 6px #10b981;
+}
+
+.glow-dot-cyan {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: #06b6d4;
+  box-shadow: 0 0 6px #06b6d4;
+}
+
 /* 1. CONIC SPINNING BORDER CONTAINER */
 .conic-glow-box {
   position: relative;
