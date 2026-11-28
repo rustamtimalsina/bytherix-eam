@@ -397,7 +397,6 @@ export default function DashboardPage() {
   const [docViewMode, setDocViewMode] = useState<"table" | "graph">("table");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState<string>("Enterprise Document.pdf");
-  const [showPipelineArchitecture, setShowPipelineArchitecture] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1807,7 +1806,6 @@ const loadChatSessions = async () => {
                     <div className="relative z-10 w-full py-1">
                       <IngestionPipelineTracker
                         fileName={uploadingFileName}
-                        isUploading={isUploading}
                       />
                     </div>
                   ) : (
@@ -1878,28 +1876,6 @@ const loadChatSessions = async () => {
                     </div>
                   )}
                 </div>
-
-                {/* Pipeline Architecture Toggle Pill */}
-                <div className="flex justify-center -mt-1 mb-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowPipelineArchitecture(!showPipelineArchitecture)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono text-slate-700 dark:text-indigo-300 hover:text-indigo-600 dark:hover:text-white bg-white dark:bg-indigo-500/10 hover:bg-slate-50 dark:hover:bg-indigo-500/20 border border-slate-200 dark:border-indigo-500/25 transition-all cursor-pointer shadow-xs select-none"
-                  >
-                    <Sparkles className="w-3 h-3 text-indigo-600 dark:text-cyan-400" />
-                    <span>{showPipelineArchitecture ? "Hide Ingestion Architecture" : "⚡ Inspect 5-Stage Vector Ingestion Pipeline"}</span>
-                  </button>
-                </div>
-
-                {/* Collapsible Architecture Visualizer with Dock Clearance */}
-                {showPipelineArchitecture && !isUploading && (
-                  <div className="pt-1 pb-4 mb-8 animate-in fade-in slide-in-from-top-2 duration-300">
-                    <IngestionPipelineTracker
-                      fileName="1536-dim pgvector Ingestion Architecture"
-                      isUploading={false}
-                    />
-                  </div>
-                )}
               </div>
             ) : (
               <div className="card-depth-3d p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
