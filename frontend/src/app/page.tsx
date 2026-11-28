@@ -1565,6 +1565,16 @@ const loadChatSessions = async () => {
             </kbd>
           </button>
 
+          {/* Mobile Command Palette Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsCommandPaletteOpen(true)}
+            className="sm:hidden flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+            title="Search or execute command"
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+
           {/* User Identity Capsule with Email (Avatar on mobile, Full name on desktop) */}
           <div className="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100/90 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 shrink-0">
             <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-[10px] shrink-0 shadow-sm">
@@ -5871,6 +5881,8 @@ const loadChatSessions = async () => {
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
         onSelectTab={(tab) => setActiveTab(tab)}
+        currentRole={effectiveRole}
+        onSelectRole={(role) => setSimulatedRole(role)}
         onNewThread={handleNewThread}
         onSeedDemo={handleSeedDemoKnowledge}
         onToggleTheme={() => {

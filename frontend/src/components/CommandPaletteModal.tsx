@@ -23,12 +23,13 @@ import {
   Check,
 } from "lucide-react";
 import { ActiveTab } from "./FloatingRocketDock";
+import { SimulatedRoleType } from "./RoleSimulatorBar";
 
 export interface CommandItem {
   id: string;
   title: string;
   subtitle?: string;
-  category: "Navigation" | "Quick Actions" | "Billing & Team" | "Documents";
+  category: "Navigation" | "Role Simulator" | "Quick Actions" | "Billing & Team" | "Documents";
   shortcut?: string;
   icon: React.ReactNode;
   action: () => void;
@@ -38,6 +39,8 @@ interface CommandPaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTab: (tab: ActiveTab) => void;
+  currentRole?: string;
+  onSelectRole?: (role: SimulatedRoleType) => void;
   onNewThread?: () => void;
   onSeedDemo?: () => void;
   onToggleTheme?: () => void;
@@ -57,6 +60,8 @@ export function CommandPaletteModal({
   isOpen,
   onClose,
   onSelectTab,
+  currentRole,
+  onSelectRole,
   onNewThread,
   onSeedDemo,
   onToggleTheme,
@@ -205,7 +210,73 @@ export function CommandPaletteModal({
           ]
         : []),
 
-      // 2. Billing & Team Management
+      // 2. Role Simulator
+      ...(onSelectRole
+        ? [
+            {
+              id: "role-owner",
+              title: "Switch Role: 👑 Organization Owner",
+              subtitle: "Full administrative and financial authority",
+              category: "Role Simulator" as const,
+              shortcut: "R 1",
+              icon: <Sparkles className="w-4 h-4 text-amber-500" />,
+              action: () => {
+                onSelectRole("organization_owner");
+                onClose();
+              },
+            },
+            {
+              id: "role-auditor",
+              title: "Switch Role: 🔒 Compliance Auditor",
+              subtitle: "Read-only access to audit logs and security telemetry",
+              category: "Role Simulator" as const,
+              shortcut: "R 2",
+              icon: <ShieldCheck className="w-4 h-4 text-blue-500" />,
+              action: () => {
+                onSelectRole("compliance_auditor");
+                onClose();
+              },
+            },
+            {
+              id: "role-engineer",
+              title: "Switch Role: 🤖 AI/ML Engineer",
+              subtitle: "Model registry governance and drift monitoring",
+              category: "Role Simulator" as const,
+              shortcut: "R 3",
+              icon: <Cpu className="w-4 h-4 text-purple-500" />,
+              action: () => {
+                onSelectRole("ai_ml_engineer");
+                onClose();
+              },
+            },
+            {
+              id: "role-developer",
+              title: "Switch Role: 💻 Developer",
+              subtitle: "API key generation and integration workflows",
+              category: "Role Simulator" as const,
+              shortcut: "R 4",
+              icon: <Key className="w-4 h-4 text-emerald-500" />,
+              action: () => {
+                onSelectRole("developer");
+                onClose();
+              },
+            },
+            {
+              id: "role-viewer",
+              title: "Switch Role: 👁️ Viewer",
+              subtitle: "Inspect models and documents without modification rights",
+              category: "Role Simulator" as const,
+              shortcut: "R 5",
+              icon: <FileText className="w-4 h-4 text-slate-400" />,
+              action: () => {
+                onSelectRole("viewer");
+                onClose();
+              },
+            },
+          ]
+        : []),
+
+      // 3. Billing & Team Management
       {
         id: "act-billing-invoices",
         title: "Billing Invoices & Receipts",
@@ -387,6 +458,7 @@ export function CommandPaletteModal({
     onOpenDLPShield,
     onOpenUpgradeModal,
     onSeedDemo,
+    onSelectRole,
     onSelectTab,
     onToggleTheme,
   ]);
