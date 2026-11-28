@@ -398,7 +398,7 @@ export default function DashboardPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState<string>("Enterprise Document.pdf");
   const [activePipelineFile, setActivePipelineFile] = useState<string | null>(null);
-  const [isPipelineComplete, setIsPipelineComplete] = useState<boolean>(false);
+  const [backendUploadFinished, setBackendUploadFinished] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1082,23 +1082,18 @@ export default function DashboardPage() {
     setUploadError(null);
     setUploadingFileName(file.name);
     setActivePipelineFile(file.name);
-    setIsPipelineComplete(false);
+    setBackendUploadFinished(false);
     setIsUploading(true);
 
     try {
       await api.uploadDocument(file);
       await loadDocuments();
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setIsPipelineComplete(true);
-      // Keep visible for 2 seconds to celebrate completion, then cleanly dismiss
-      setTimeout(() => {
-        setActivePipelineFile(null);
-        setIsPipelineComplete(false);
-      }, 2200);
+      setBackendUploadFinished(true);
     } catch (err: unknown) {
       setUploadError((err as Error).message || "Failed to upload document");
       setActivePipelineFile(null);
-      setIsPipelineComplete(false);
+      setBackendUploadFinished(false);
     } finally {
       setIsUploading(false);
     }
@@ -1901,7 +1896,8 @@ const loadChatSessions = async () => {
                   <div className="pt-2 animate-in fade-in slide-in-from-top-3 duration-300">
                     <IngestionPipelineTracker
                       fileName={activePipelineFile}
-                      isComplete={isPipelineComplete}
+                      backendFinished={backendUploadFinished}
+                      onFinished={() => setActivePipelineFile(null)}
                     />
                   </div>
                 )}
