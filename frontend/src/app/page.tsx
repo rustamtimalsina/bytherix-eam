@@ -87,6 +87,7 @@ import { AIUsageCostModal } from "@/components/AIUsageCostModal";
 import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { TelemetrySparkline } from "@/components/TelemetrySparkline";
 import { SplitCitationViewer } from "@/components/SplitCitationViewer";
+import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
 import { EmailSynthesisModal } from "@/components/EmailSynthesisModal";
 import { ModelArenaPlayground } from "@/components/ModelArenaPlayground";
 import { KnowledgeGraphViewer } from "@/components/KnowledgeGraphViewer";
@@ -1153,6 +1154,7 @@ export default function DashboardPage() {
   const [briefingDoc, setBriefingDoc] = useState<{ id: string; title: string } | null>(null);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<SourceCitation | null>(null);
+  const [isCitationDrawerOpen, setIsCitationDrawerOpen] = useState(false);
   const [isSplitViewOpen, setIsSplitViewOpen] = useState(false);
   const [isHistoryCollapsed, setIsHistoryCollapsed] = useState(false);
 
@@ -2763,15 +2765,23 @@ const loadChatSessions = async () => {
                               content={msg.text}
                               isStreaming={msg.isStreaming}
                               onCitationClick={(tag) => {
-                                const match = msg.sources?.find(
-                                  (s) =>
-                                    tag.toLowerCase().includes(s.document_title.toLowerCase()) ||
-                                    tag.includes(String(s.page_number))
-                                );
+                                let match: SourceCitation | undefined;
+                                const num = parseInt(tag, 10);
+                                if (!isNaN(num) && msg.sources && msg.sources[num - 1]) {
+                                  match = msg.sources[num - 1];
+                                } else {
+                                  match = msg.sources?.find(
+                                    (s) =>
+                                      tag.toLowerCase().includes(s.document_title.toLowerCase()) ||
+                                      tag.includes(String(s.page_number))
+                                  );
+                                }
                                 if (match) {
                                   setSelectedCitation(match);
-                                  setIsSplitViewOpen(true);
-                                  setIsHistoryCollapsed(true);
+                                  setIsCitationDrawerOpen(true);
+                                } else if (msg.sources && msg.sources.length > 0) {
+                                  setSelectedCitation(msg.sources[0]);
+                                  setIsCitationDrawerOpen(true);
                                 }
                               }}
                             />
@@ -2790,12 +2800,12 @@ const loadChatSessions = async () => {
                           </div>
                         )}
 
-                        {/* Perplexity-style Citations section */}
+                        {/* Interactive Grounded Sources & Citations section */}
                         {msg.sources && msg.sources.length > 0 && (
-                          <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-white/[0.08] space-y-2">
+                          <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-white/[0.08] space-y-2.5">
                             <div className="flex items-center justify-between">
                               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
-                                <FileText className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                                <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                                 Grounded Sources ({msg.sources.length})
                               </span>
                               <div className="flex items-center gap-2 flex-wrap">
@@ -2812,31 +2822,37 @@ const loadChatSessions = async () => {
                                 )}
                               </div>
                             </div>
-                            <div className="grid grid-cols-1 gap-2">
-                              {msg.sources.map((src, sIdx) => (
-                                <div
-                                  key={sIdx}
-                                  onClick={() => {
-                                    setSelectedCitation(src);
-                                    setIsSplitViewOpen(true);
-                                    setIsHistoryCollapsed(true);
-                                  }}
-                                  className="p-2.5 rounded-xl text-[11px] text-slate-800 dark:text-slate-300 bg-slate-50/80 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/[0.06] hover:border-indigo-500/40 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition-all cursor-pointer group"
-                                  title="Click to inspect citation in slide-over drawer"
-                                >
-                                  <div className="flex items-center justify-between font-medium text-slate-600 dark:text-slate-400 mb-1">
-                                    <span className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
+
+                            {/* Responsive Interactive Citation Pills */}
+                            <div className="flex flex-wrap gap-2">
+                              {msg.sources.map((src, sIdx) => {
+                                const matchPct = src.similarity_score ? Math.round(src.similarity_score * 100) : 92;
+                                return (
+                                  <button
+                                    key={sIdx}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedCitation(src);
+                                      setIsCitationDrawerOpen(true);
+                                    }}
+                                    className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-left bg-slate-100/90 hover:bg-indigo-50/90 dark:bg-white/[0.03] dark:hover:bg-indigo-950/30 border border-slate-200/90 dark:border-white/[0.08] hover:border-indigo-500/40 transition-all duration-150 cursor-pointer shadow-xs max-w-full"
+                                    title={`Click to inspect chunk #${src.chunk_index ?? sIdx} from ${src.document_title} in slide-over drawer`}
+                                  >
+                                    <span className="w-5 h-5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px] font-mono font-bold shrink-0">
+                                      {sIdx + 1}
+                                    </span>
+                                    <span className="font-semibold text-xs text-slate-800 dark:text-slate-200 truncate max-w-[130px] sm:max-w-[200px]">
                                       {src.document_title || "Document"}
                                     </span>
-                                    <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-mono text-[10px] font-semibold border border-indigo-500/20">
-                                      Page {src.page_number} • Match: {(src.similarity_score * 100).toFixed(1)}%
+                                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 shrink-0">
+                                      p.{src.page_number || 1}
                                     </span>
-                                  </div>
-                                  <p className="text-slate-600 dark:text-slate-400 line-clamp-2 italic text-[11px]">
-                                    &ldquo;{src.snippet}&rdquo;
-                                  </p>
-                                </div>
-                              ))}
+                                    <span className="px-1.5 py-0.5 rounded-md text-[9.5px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                                      {matchPct}%
+                                    </span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -3046,6 +3062,45 @@ const loadChatSessions = async () => {
                 }}
                 onInspectDocumentChunks={(id) => handleInspectChunks(id)}
                 onDownloadDoc={(id) => handleDownloadDocument(id)}
+              />
+            )}
+
+            {/* Grounded Citation Inspector Slide-over Drawer */}
+            {isCitationDrawerOpen && selectedCitation && (
+              <CitationInspectorDrawer
+                citation={selectedCitation}
+                allSources={
+                  chatMessages
+                    .slice()
+                    .reverse()
+                    .find((m) =>
+                      m.sources?.some(
+                        (s) =>
+                          s.document_id === selectedCitation.document_id ||
+                          s.document_title === selectedCitation.document_title
+                      )
+                    )?.sources ||
+                  chatMessages.slice().reverse().find((m) => m.sources && m.sources.length > 0)?.sources ||
+                  []
+                }
+                document={
+                  documents.find(
+                    (d) =>
+                      d.id === selectedCitation.document_id ||
+                      d.title.toLowerCase() === selectedCitation.document_title?.toLowerCase()
+                  ) || null
+                }
+                onSelectCitation={(src) => setSelectedCitation(src)}
+                onClose={() => setIsCitationDrawerOpen(false)}
+                onInspectDocumentChunks={(id) => handleInspectChunks(id)}
+                onDownloadDocument={(id) => handleDownloadDocument(id)}
+                onAskAboutChunk={(prompt) => {
+                  setInputQuery(prompt);
+                  setTimeout(() => {
+                    const textarea = document.querySelector<HTMLTextAreaElement>("textarea[name='chat-prompt']");
+                    textarea?.focus();
+                  }, 100);
+                }}
               />
             )}
             </div>

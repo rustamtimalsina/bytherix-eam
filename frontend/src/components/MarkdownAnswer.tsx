@@ -207,21 +207,26 @@ export function MarkdownAnswer({ content, isStreaming, onCitationClick }: Markdo
   }
 
   const renderInlineStyles = (line: string, keyPrefix: string): React.ReactNode => {
-    // 1. Source citations [Source: ...]
-    const citationParts = line.split(/(\[Source:[^\]]+\])/g);
+    // 1. Source citations [Source: ...], [1], [2], [Page 3]
+    const citationParts = line.split(/(\[Source:[^\]]+\]|\[\d+\]|\[Page\s*\d+\])/gi);
 
     return citationParts.map((sub, sIdx) => {
-      if (sub.startsWith("[Source:") && sub.endsWith("]")) {
+      const isCitation =
+        (sub.startsWith("[Source:") && sub.endsWith("]")) ||
+        (/^\[\d+\]$/.test(sub)) ||
+        (/^\[Page\s*\d+\]$/i.test(sub));
+
+      if (isCitation) {
         const sourceLabel = sub.slice(1, -1);
         return (
           <button
             type="button"
             key={`${keyPrefix}-cite-${sIdx}`}
             onClick={() => onCitationClick && onCitationClick(sourceLabel)}
-            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 mx-1 hover:bg-indigo-500/20 transition-colors cursor-pointer"
-            title="Click to inspect citation in slide-over drawer"
+            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 mx-0.5 hover:bg-indigo-500/20 hover:border-indigo-500/40 transition-colors cursor-pointer"
+            title="Click to inspect grounded citation in drawer"
           >
-            {sourceLabel}
+            {sub}
           </button>
         );
       }
