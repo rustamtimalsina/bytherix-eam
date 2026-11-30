@@ -193,11 +193,23 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
         </div>
 
         {/* 16:9 Widescreen Presentation Canvas */}
-        <div className="p-4 sm:p-8 flex items-center justify-center bg-slate-100/50 dark:bg-[#070b14]">
+        <div
+          className={`flex-1 flex items-center justify-center transition-all ${
+            isFullscreen
+              ? "p-6 sm:p-12 bg-slate-950"
+              : "p-4 sm:p-8 bg-slate-100/90 dark:bg-[#070b14] border-y border-slate-200/80 dark:border-white/[0.06]"
+          }`}
+        >
           <div
-            className="w-full aspect-[16/9] max-h-[460px] rounded-2xl bg-white dark:bg-[#0c1427] border border-slate-200/90 dark:border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-200"
+            className={`w-full aspect-[16/9] ${
+              isFullscreen
+                ? "max-w-6xl max-h-[82vh] p-8 sm:p-12 shadow-2xl ring-1 ring-white/10"
+                : "max-h-[460px] p-6 sm:p-8 shadow-xl"
+            } rounded-2xl bg-white dark:bg-[#0d1527] border border-slate-200 dark:border-white/[0.1] flex flex-col justify-between relative overflow-hidden transition-all duration-200`}
             style={{
-              boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.08)",
+              boxShadow: isFullscreen
+                ? "0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.1)"
+                : "0 10px 25px -5px rgba(0, 0, 0, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.08)",
             }}
           >
             {/* Slide 1: Cover */}
