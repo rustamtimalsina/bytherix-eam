@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   Presentation,
@@ -10,6 +10,8 @@ import {
   FileText,
   ShieldCheck,
   Maximize2,
+  Minimize2,
+  Printer,
   CheckCircle2,
   Layers,
   Sparkles,
@@ -36,19 +38,62 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
   onDownloadHtmlDeck,
 }) => {
   const [currentSlide, setCurrentSlide] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const totalSlides = 5;
 
-  // Close on Escape & Arrow navigation
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      if (modalRef.current?.requestFullscreen) {
+        modalRef.current.requestFullscreen().catch(() => {});
+      }
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  // Sync fullscreen state
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  // Keyboard navigation & Shortcuts (← / → / Space / F / P / Escape)
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+
       if (e.key === "Escape") {
-        onClose();
-      } else if (e.key === "ArrowRight" || e.key === " ") {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          onClose();
+        }
+      } else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") {
         e.preventDefault();
         setCurrentSlide((prev) => Math.min(prev + 1, totalSlides));
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === "ArrowLeft" || e.key === "Backspace") {
         e.preventDefault();
         setCurrentSlide((prev) => Math.max(prev - 1, 1));
+      } else if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        handlePrint();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -69,8 +114,6 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
   const keyTakeaways = rawLines.slice(0, 4);
   const detailedFindings = rawLines.slice(4, 9);
 
-  const totalSlides = 5;
-
   return (
     <div
       role="dialog"
@@ -79,11 +122,17 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl rounded-2xl bg-white dark:bg-[#0c1222] border border-slate-200 dark:border-white/[0.08] shadow-2xl overflow-hidden flex flex-col text-slate-900 dark:text-white"
+        ref={modalRef}
+        className={`relative w-full ${
+          isFullscreen
+            ? "max-w-none w-screen h-screen rounded-none border-0"
+            : "max-w-4xl rounded-2xl border border-slate-200 dark:border-white/[0.08]"
+        } bg-white dark:bg-[#0c1222] shadow-2xl overflow-hidden flex flex-col text-slate-900 dark:text-white transition-all`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          boxShadow:
-            "0 25px 60px -15px rgba(0, 0, 0, 0.5), inset 1px 0 0 0 rgba(255, 255, 255, 0.08)",
+          boxShadow: isFullscreen
+            ? "none"
+            : "0 25px 60px -15px rgba(0, 0, 0, 0.5), inset 1px 0 0 0 rgba(255, 255, 255, 0.08)",
         }}
       >
         {/* Top Control Bar */}
@@ -102,7 +151,27 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Fullscreen Button (F) */}
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              title={isFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+
+            {/* Print / Save PDF Button (P) */}
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              title="Print / Save PDF (P)"
+            >
+              <Printer className="w-4 h-4" />
+            </button>
+
             <button
               type="button"
               onClick={onDownloadHtmlDeck}
@@ -112,10 +181,11 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Download HTML Deck</span>
             </button>
+
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -349,21 +419,27 @@ export const SlideDeckPreviewModal: React.FC<SlideDeckPreviewModalProps> = ({
             </button>
           </div>
 
-          {/* Dots Indicator */}
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: totalSlides }).map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setCurrentSlide(idx + 1)}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
-                  currentSlide === idx + 1
-                    ? "w-6 bg-indigo-600"
-                    : "w-2 bg-slate-300 dark:bg-white/20 hover:bg-slate-400"
-                }`}
-                title={`Go to slide ${idx + 1}`}
-              />
-            ))}
+          {/* Dots Indicator & Shortcuts Hint */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: totalSlides }).map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setCurrentSlide(idx + 1)}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    currentSlide === idx + 1
+                      ? "w-6 bg-indigo-600"
+                      : "w-2 bg-slate-300 dark:bg-white/20 hover:bg-slate-400"
+                  }`}
+                  title={`Go to slide ${idx + 1}`}
+                />
+              ))}
+            </div>
+
+            <span className="hidden sm:inline-block text-[10px] font-mono text-slate-400 dark:text-slate-500 border-l border-slate-200 dark:border-white/[0.08] pl-3">
+              Keys: <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300">←</kbd> <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300">→</kbd> · <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300">F</kbd> Fullscreen · <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300">P</kbd> Print
+            </span>
           </div>
 
           <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
