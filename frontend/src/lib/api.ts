@@ -78,7 +78,7 @@ export interface SynthesisExportRequest {
   document_ids: string[];
   title?: string;
   synthesis_text?: string;
-  format?: "pdf" | "markdown";
+  format?: "pdf" | "markdown" | "slides";
 }
 
 export interface SynthesisEmailRequest {

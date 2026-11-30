@@ -79,6 +79,24 @@ def test_synthesis_export_lifecycle_and_tenant_isolation(
     assert "Avionics Redundancy & Safety Policy" in md_text
     assert "Zero Hallucination Grounding" in md_text
 
+    # 4b. Export Executive Presentation Slide Deck (HTML)
+    slides_resp = client.post("/api/v1/documents/synthesis/export", json={
+        "document_ids": [doc1_id, doc2_id],
+        "title": "Avionics Safety & Architecture Deck",
+        "format": "slides",
+        "synthesis_text": "### Executive Summary\nAvionics executive briefing deck verification.\n\n### Strategic Findings\n- Flight Control triple redundancy.\n- Rigorous fail-safe compliance."
+    }, headers=headers_a)
+
+    assert slides_resp.status_code == 200, slides_resp.text
+    assert "text/html" in slides_resp.headers["content-type"]
+    assert "attachment; filename=" in slides_resp.headers["content-disposition"]
+    assert slides_resp.headers["content-disposition"].endswith('_deck.html"')
+    slides_html = slides_resp.content.decode("utf-8")
+    assert "<!DOCTYPE html>" in slides_html
+    assert "Avionics Safety &amp; Architecture Deck" in slides_html or "Avionics Safety & Architecture Deck" in slides_html
+    assert "Flight Control System Architecture" in slides_html
+    assert "Bytherix Zero-Hallucination Grounding Attestation" in slides_html
+
     # 5. Export with automated synthesis generation (omitted synthesis_text)
     auto_resp = client.post("/api/v1/documents/synthesis/export", json={
         "document_ids": [doc1_id, doc2_id],

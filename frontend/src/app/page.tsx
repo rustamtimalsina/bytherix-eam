@@ -52,6 +52,7 @@ import {
   Network,
   GitCompare,
   Mail,
+  Presentation,
 } from "lucide-react";
 import {
   api,
@@ -89,6 +90,7 @@ import { TelemetrySparkline } from "@/components/TelemetrySparkline";
 import { SplitCitationViewer } from "@/components/SplitCitationViewer";
 import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
 import { EmailSynthesisModal } from "@/components/EmailSynthesisModal";
+import { SlideDeckPreviewModal } from "@/components/SlideDeckPreviewModal";
 import { ModelArenaPlayground } from "@/components/ModelArenaPlayground";
 import { KnowledgeGraphViewer } from "@/components/KnowledgeGraphViewer";
 import { DocumentScopeSelector } from "@/components/DocumentScopeSelector";
@@ -306,8 +308,30 @@ export default function DashboardPage() {
   const [isExportingSynthesis, setIsExportingSynthesis] = useState(false);
   const [exportingMessageIdx, setExportingMessageIdx] = useState<number | null>(null);
 
+  const [isSlideDeckModalOpen, setIsSlideDeckModalOpen] = useState(false);
+  const [slideDeckDocIds, setSlideDeckDocIds] = useState<string[]>([]);
+  const [slideDeckContent, setSlideDeckContent] = useState<string | undefined>(undefined);
+  const [slideDeckTitle, setSlideDeckTitle] = useState<string | undefined>(undefined);
+
+  const handleOpenSlideDeckPreview = (docIds?: string[], content?: string, customTitle?: string) => {
+    const ids = docIds && docIds.length > 0 ? docIds : selectedDocsForCompare;
+    const finalIds = [...ids];
+    if (finalIds.length === 0) {
+      if (documents.length > 0) {
+        finalIds.push(documents[0].id);
+      } else {
+        showToast("Select Documents", "Please select at least one document to generate presentation slides.", "warning");
+        return;
+      }
+    }
+    setSlideDeckDocIds(finalIds);
+    setSlideDeckContent(content);
+    setSlideDeckTitle(customTitle);
+    setIsSlideDeckModalOpen(true);
+  };
+
   const handleExportSynthesis = async (
-    format: "pdf" | "markdown" = "pdf",
+    format: "pdf" | "markdown" | "slides" = "pdf",
     docIds?: string[],
     synthesisContent?: string
   ) => {
@@ -335,15 +359,16 @@ export default function DashboardPage() {
       const a = document.createElement("a");
       a.href = url;
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-      a.download = `Bytherix_Synthesis_Dossier_${timestamp}.${format === "markdown" ? "md" : "pdf"}`;
+      const ext = format === "markdown" ? "md" : format === "slides" ? "html" : "pdf";
+      a.download = `Bytherix_Synthesis_${format === "slides" ? "Deck" : "Dossier"}_${timestamp}.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
 
       showToast(
-        "Dossier Exported",
-        `Successfully downloaded strategic synthesis ${format.toUpperCase()} dossier.`,
+        "Export Ready",
+        `Successfully downloaded strategic synthesis ${format === "slides" ? "SLIDE DECK" : format.toUpperCase()}.`,
         "success"
       );
     } catch (err: unknown) {
@@ -359,7 +384,7 @@ export default function DashboardPage() {
 
   const handleExportMessageSynthesis = async (
     msg: (typeof chatMessages)[number],
-    format: "pdf" | "markdown"
+    format: "pdf" | "markdown" | "slides"
   ) => {
     const docIds = Array.from(new Set((msg.sources || []).map((s) => s.document_id).filter(Boolean)));
     if (docIds.length === 0) {
@@ -2106,6 +2131,17 @@ const loadChatSessions = async () => {
 
                           <button
                             type="button"
+                            onClick={() => handleOpenSlideDeckPreview()}
+                            disabled={isExportingSynthesis}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/30 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-semibold text-xs border border-purple-200 dark:border-purple-800/40 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                            title="Preview and export interactive executive presentation slide deck (.html)"
+                          >
+                            <Presentation className="w-3.5 h-3.5" />
+                            <span>Slide Deck</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => handleOpenEmailSynthesis()}
                             disabled={isExportingSynthesis}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-semibold text-xs border border-indigo-200 dark:border-indigo-500/30 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
@@ -2905,6 +2941,19 @@ const loadChatSessions = async () => {
                                   >
                                     <FileText className="w-2.5 h-2.5" />
                                     <span>MD</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const docIds = Array.from(new Set((msg.sources || []).map((s) => s.document_id).filter(Boolean)));
+                                      if (docIds.length === 0 && documents.length > 0) docIds.push(documents[0].id);
+                                      handleOpenSlideDeckPreview(docIds, msg.text, "Executive Intelligence Synthesis Deck");
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-purple-50 dark:hover:bg-purple-950/30 text-purple-600 dark:text-purple-400 hover:text-purple-700 transition-colors cursor-pointer text-[10px]"
+                                    title="Preview and export interactive presentation slide deck (.html)"
+                                  >
+                                    <Presentation className="w-2.5 h-2.5" />
+                                    <span>Deck</span>
                                   </button>
                                   <button
                                     type="button"
@@ -6013,6 +6062,17 @@ const loadChatSessions = async () => {
             "success"
           );
         }}
+      />
+
+      {/* Executive Slide Deck Interactive Preview & Export Modal */}
+      <SlideDeckPreviewModal
+        isOpen={isSlideDeckModalOpen}
+        onClose={() => setIsSlideDeckModalOpen(false)}
+        title={slideDeckTitle}
+        documentIds={slideDeckDocIds}
+        documents={documents}
+        synthesisText={slideDeckContent}
+        onDownloadHtmlDeck={() => handleExportSynthesis("slides", slideDeckDocIds, slideDeckContent)}
       />
 
       {/* MLOps Model Promotion Safety Gate & Benchmark Modal */}

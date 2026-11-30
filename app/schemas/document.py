@@ -80,7 +80,7 @@ class SynthesisExportRequest(BaseModel):
     document_ids: List[str]
     title: Optional[str] = "Multi-Document Intelligence Synthesis Dossier"
     synthesis_text: Optional[str] = None
-    format: str = "pdf"  # "pdf" or "markdown"
+    format: str = "pdf"  # "pdf", "markdown", or "slides"
 
 
 class SynthesisEmailRequest(BaseModel):
