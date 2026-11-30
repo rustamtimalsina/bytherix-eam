@@ -2273,7 +2273,7 @@ const loadChatSessions = async () => {
                               setIsBenchmarkModalOpen(true);
                             }}
                             title="Run Automated 5-Probe RAG Triad Benchmark & Hallucination Audit"
-                            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-white/[0.08] transition-colors"
+                            className="p-1.5 rounded-md text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-all cursor-pointer"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
                           </button>

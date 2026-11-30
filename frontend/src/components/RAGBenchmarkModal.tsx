@@ -380,9 +380,9 @@ export const RAGBenchmarkModal: React.FC<RAGBenchmarkModalProps> = ({
                                   {(probe.similarity_score * 100).toFixed(1)}%
                                 </span>
                               </div>
-                              <div className="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                              <div className="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800">
                                 <span className="text-[10px] text-slate-400 block">Telemetry Latency</span>
-                                <span className="font-mono font-semibold text-slate-200">
+                                <span className="font-mono font-semibold text-slate-100">
                                   {probe.latency_ms}ms (Chunk #{probe.source_chunk_index})
                                 </span>
                               </div>
@@ -390,10 +390,10 @@ export const RAGBenchmarkModal: React.FC<RAGBenchmarkModalProps> = ({
 
                             {/* Question & Grounded Answer */}
                             <div className="space-y-1.5">
-                              <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">
+                              <div className="text-[11px] font-semibold text-slate-300 uppercase tracking-wide">
                                 Automated Probe Query:
                               </div>
-                              <p className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200">
+                              <p className="p-3 rounded-xl bg-slate-800/90 border border-slate-700/80 text-white font-medium shadow-xs">
                                 {probe.question}
                               </p>
                             </div>
