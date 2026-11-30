@@ -91,6 +91,7 @@ import { SplitCitationViewer } from "@/components/SplitCitationViewer";
 import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
 import { EmailSynthesisModal } from "@/components/EmailSynthesisModal";
 import { SlideDeckPreviewModal } from "@/components/SlideDeckPreviewModal";
+import { RAGBenchmarkModal } from "@/components/RAGBenchmarkModal";
 import { ModelArenaPlayground } from "@/components/ModelArenaPlayground";
 import { KnowledgeGraphViewer } from "@/components/KnowledgeGraphViewer";
 import { DocumentScopeSelector } from "@/components/DocumentScopeSelector";
@@ -312,6 +313,10 @@ export default function DashboardPage() {
   const [slideDeckDocIds, setSlideDeckDocIds] = useState<string[]>([]);
   const [slideDeckContent, setSlideDeckContent] = useState<string | undefined>(undefined);
   const [slideDeckTitle, setSlideDeckTitle] = useState<string | undefined>(undefined);
+
+  // Automated RAG Triad Evaluation Benchmark Suite state
+  const [isBenchmarkModalOpen, setIsBenchmarkModalOpen] = useState(false);
+  const [benchmarkDoc, setBenchmarkDoc] = useState<{ id: string; title: string; filename?: string } | null>(null);
 
   const handleOpenSlideDeckPreview = (docIds?: string[], content?: string, customTitle?: string) => {
     const ids = docIds && docIds.length > 0 ? docIds : selectedDocsForCompare;
@@ -2255,6 +2260,22 @@ const loadChatSessions = async () => {
                             className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-white dark:hover:bg-white/[0.08] transition-colors"
                           >
                             <Layers className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Automated RAG Triad Evaluation Benchmark */}
+                          <button
+                            onClick={() => {
+                              setBenchmarkDoc({
+                                id: doc.id,
+                                title: doc.title || doc.filename,
+                                filename: doc.filename,
+                              });
+                              setIsBenchmarkModalOpen(true);
+                            }}
+                            title="Run Automated 5-Probe RAG Triad Benchmark & Hallucination Audit"
+                            className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-white/[0.08] transition-colors"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
                           </button>
 
                           {/* Pre-signed S3 / MinIO / Local Download */}
@@ -6074,6 +6095,20 @@ const loadChatSessions = async () => {
         synthesisText={slideDeckContent}
         onDownloadHtmlDeck={() => handleExportSynthesis("slides", slideDeckDocIds, slideDeckContent)}
       />
+
+      {/* Automated RAG Triad Evaluation Benchmark Suite Modal */}
+      {benchmarkDoc && (
+        <RAGBenchmarkModal
+          isOpen={isBenchmarkModalOpen}
+          onClose={() => {
+            setIsBenchmarkModalOpen(false);
+            setBenchmarkDoc(null);
+          }}
+          documentId={benchmarkDoc.id}
+          documentTitle={benchmarkDoc.title}
+          documentFilename={benchmarkDoc.filename}
+        />
+      )}
 
       {/* MLOps Model Promotion Safety Gate & Benchmark Modal */}
       <ModelPromotionModal

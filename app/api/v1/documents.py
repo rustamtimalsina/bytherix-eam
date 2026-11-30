@@ -21,6 +21,7 @@ from app.schemas.document import (
     SynthesisExportRequest,
     SynthesisEmailRequest,
     SynthesisEmailResponse,
+    DocumentBenchmarkResponse,
 )
 from app.services.document_service import (
     delete_document,
@@ -28,6 +29,7 @@ from app.services.document_service import (
     seed_demo_document,
     upload_document,
     generate_synthesis_export,
+    benchmark_document_rag,
 )
 from app.services.email_service import EmailService
 from app.services.audit_service import AuditService
@@ -466,4 +468,29 @@ def email_synthesis(
         dossier_title=dossier_title,
         audit_event_id=audit_entry.id if audit_entry else None
     )
+
+
+@router.post("/{document_id}/benchmark", response_model=DocumentBenchmarkResponse, status_code=status.HTTP_200_OK)
+def benchmark_document(
+    document_id: str,
+    context: TenantContext = Depends(require_permission(Permission.DOCUMENTS_READ)),
+    db: Session = Depends(get_db)
+):
+    """
+    Execute automated 5-probe RAG Triad benchmark suite for the target document.
+    Evaluates Groundedness/Faithfulness, Context Relevance, Answer Relevance, and Latency,
+    and seals an immutable audit trail.
+    """
+    actor_id = context.user.id if context.user else "system"
+    actor_email = context.user.email if context.user else "system"
+
+    report = benchmark_document_rag(
+        document_id=document_id,
+        organization_id=context.organization.id,
+        db=db,
+        user_email=actor_email,
+        user_id=actor_id
+    )
+    return report
+
 

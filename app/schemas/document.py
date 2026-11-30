@@ -102,3 +102,40 @@ class SynthesisEmailResponse(BaseModel):
     dossier_title: str
     audit_event_id: Optional[str] = None
 
+
+class BenchmarkProbeResult(BaseModel):
+    """Result of an individual probe test in the RAG Triad benchmark suite."""
+    probe_id: str
+    category: str
+    question: str
+    answer: str
+    groundedness_score: float
+    context_relevance_score: float
+    answer_relevance_score: float
+    composite_probe_score: float
+    hallucination_risk: str
+    source_chunk_index: int
+    source_page: int
+    latency_ms: int
+    similarity_score: float
+
+
+class DocumentBenchmarkResponse(BaseModel):
+    """Automated RAG Triad and hallucination benchmark report for an ingested document."""
+    document_id: str
+    document_title: str
+    document_filename: str
+    document_checksum: str
+    total_chunks: int
+    probes_executed: int
+    composite_score: float
+    average_groundedness: float
+    average_context_relevance: float
+    average_answer_relevance: float
+    grade: str
+    hallucination_verdict: str
+    execution_time_ms: int
+    timestamp: str
+    probes: List[BenchmarkProbeResult]
+    compliance_attestation: str
+

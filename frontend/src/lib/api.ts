@@ -99,6 +99,41 @@ export interface SynthesisEmailResponse {
   audit_event_id?: string | null;
 }
 
+export interface BenchmarkProbeResult {
+  probe_id: string;
+  category: string;
+  question: string;
+  answer: string;
+  groundedness_score: number;
+  context_relevance_score: number;
+  answer_relevance_score: number;
+  composite_probe_score: number;
+  hallucination_risk: string;
+  source_chunk_index: number;
+  source_page: number;
+  latency_ms: number;
+  similarity_score: number;
+}
+
+export interface DocumentBenchmarkResponse {
+  document_id: string;
+  document_title: string;
+  document_filename: string;
+  document_checksum: string;
+  total_chunks: number;
+  probes_executed: number;
+  composite_score: number;
+  average_groundedness: number;
+  average_context_relevance: number;
+  average_answer_relevance: number;
+  grade: string;
+  hallucination_verdict: string;
+  execution_time_ms: number;
+  timestamp: string;
+  probes: BenchmarkProbeResult[];
+  compliance_attestation: string;
+}
+
 export interface CustomRegexTestRequest {
   pattern: string;
   sample_text: string;
@@ -885,6 +920,13 @@ class ApiClient {
     return this.request<SynthesisEmailResponse>("/documents/synthesis/email", {
       method: "POST",
       body: JSON.stringify(req),
+    });
+  }
+
+  // Automated RAG Triad Evaluation Benchmark Suite
+  async benchmarkDocument(documentId: string): Promise<DocumentBenchmarkResponse> {
+    return this.request<DocumentBenchmarkResponse>(`/documents/${documentId}/benchmark`, {
+      method: "POST",
     });
   }
 
