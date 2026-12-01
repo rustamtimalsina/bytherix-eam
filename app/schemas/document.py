@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class DocumentOut(BaseModel):
@@ -168,4 +168,39 @@ class BulkAuditResponse(BaseModel):
     documents: List[BulkAuditDocumentSummary]
     compliance_attestation: str
     audit_event_id: Optional[str] = None
+
+
+class RAGDriftBaselineRequest(BaseModel):
+    drift_threshold: float = Field(0.05, ge=0.01, le=0.50)
+
+
+class RAGDriftBaselineOut(BaseModel):
+    id: str
+    organization_id: str
+    document_id: str
+    document_title: str
+    document_filename: str
+    baseline_composite_score: float
+    baseline_groundedness: float
+    baseline_grade: str
+    latest_composite_score: float
+    latest_groundedness: float
+    latest_grade: str
+    drift_threshold: float
+    drift_delta: float
+    status: str
+    last_checked_at: Optional[str] = None
+    created_by: Optional[str] = None
+
+
+class RAGDriftCheckRequest(BaseModel):
+    document_id: Optional[str] = None
+
+
+class RAGDriftCheckResponse(BaseModel):
+    organization_id: str
+    checked_count: int
+    alerts_triggered: int
+    checked_at: str
+    results: List[RAGDriftBaselineOut]
 

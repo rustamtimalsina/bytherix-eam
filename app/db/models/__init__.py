@@ -13,6 +13,7 @@ from app.db.models.audit import AuditLog
 from app.db.models.dead_letter import DeadLetterJob
 from app.db.models.webhook import WebhookSubscription, WebhookDelivery
 from app.db.models.policy import WorkspacePolicy
+from app.db.models.rag_drift import RAGBenchmarkBaseline
 
 __all__ = [
     "Base",
@@ -35,4 +36,5 @@ __all__ = [
     "WebhookSubscription",
     "WebhookDelivery",
     "WorkspacePolicy",
+    "RAGBenchmarkBaseline",
 ]

@@ -162,6 +162,33 @@ export interface BulkAuditResponse {
   audit_event_id?: string | null;
 }
 
+export interface RAGDriftBaselineOut {
+  id: string;
+  organization_id: string;
+  document_id: string;
+  document_title: string;
+  document_filename: string;
+  baseline_composite_score: number;
+  baseline_groundedness: number;
+  baseline_grade: string;
+  latest_composite_score: number;
+  latest_groundedness: number;
+  latest_grade: string;
+  drift_threshold: number;
+  drift_delta: number;
+  status: "healthy" | "drift_detected";
+  last_checked_at?: string | null;
+  created_by?: string | null;
+}
+
+export interface RAGDriftCheckResponse {
+  organization_id: string;
+  checked_count: number;
+  alerts_triggered: number;
+  checked_at: string;
+  results: RAGDriftBaselineOut[];
+}
+
 export interface CustomRegexTestRequest {
   pattern: string;
   sample_text: string;
@@ -1003,6 +1030,25 @@ class ApiClient {
   async runBulkAudit(): Promise<BulkAuditResponse> {
     return this.request<BulkAuditResponse>("/documents/bulk-audit", {
       method: "POST",
+    });
+  }
+
+  // Scheduled RAG Drift & Regression Alerts
+  async pinRagDriftBaseline(documentId: string, driftThreshold = 0.05): Promise<RAGDriftBaselineOut> {
+    return this.request<RAGDriftBaselineOut>(`/documents/${documentId}/drift-baseline`, {
+      method: "POST",
+      body: JSON.stringify({ drift_threshold: driftThreshold }),
+    });
+  }
+
+  async listRagDriftBaselines(): Promise<RAGDriftBaselineOut[]> {
+    return this.request<RAGDriftBaselineOut[]>("/documents/drift/baselines");
+  }
+
+  async runRagDriftCheck(documentId?: string): Promise<RAGDriftCheckResponse> {
+    return this.request<RAGDriftCheckResponse>("/documents/drift/check", {
+      method: "POST",
+      body: JSON.stringify(documentId ? { document_id: documentId } : {}),
     });
   }
 

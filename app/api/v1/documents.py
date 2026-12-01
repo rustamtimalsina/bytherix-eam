@@ -23,6 +23,10 @@ from app.schemas.document import (
     SynthesisEmailResponse,
     DocumentBenchmarkResponse,
     BulkAuditResponse,
+    RAGDriftBaselineRequest,
+    RAGDriftBaselineOut,
+    RAGDriftCheckRequest,
+    RAGDriftCheckResponse,
 )
 from app.services.document_service import (
     delete_document,
@@ -34,6 +38,7 @@ from app.services.document_service import (
     run_bulk_knowledge_audit,
     build_bulk_audit_pdf,
 )
+from app.services.rag_drift_service import RAGDriftService
 from app.services.email_service import EmailService
 from app.services.audit_service import AuditService
 from app.integrations.object_storage.s3 import storage_service
@@ -538,6 +543,58 @@ def export_bulk_audit_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/{document_id}/drift-baseline", response_model=RAGDriftBaselineOut, status_code=status.HTTP_200_OK)
+def pin_document_drift_baseline(
+    document_id: str,
+    data: Optional[RAGDriftBaselineRequest] = None,
+    context: TenantContext = Depends(require_permission(Permission.DOCUMENTS_READ)),
+    db: Session = Depends(get_db),
+):
+    """Pin or reset the RAG Triad baseline score for scheduled drift monitoring."""
+    actor_id = context.user.id if context.user else "system"
+    actor_email = context.user.email if context.user else "system"
+    threshold = data.drift_threshold if data else 0.05
+    return RAGDriftService.pin_baseline(
+        document_id=document_id,
+        organization_id=context.organization.id,
+        db=db,
+        drift_threshold=threshold,
+        user_email=actor_email,
+        user_id=actor_id,
+    )
+
+
+@router.get("/drift/baselines", response_model=List[RAGDriftBaselineOut], status_code=status.HTTP_200_OK)
+def list_rag_drift_baselines(
+    context: TenantContext = Depends(require_permission(Permission.DOCUMENTS_READ)),
+    db: Session = Depends(get_db),
+):
+    """List all pinned RAG Triad baselines and drift statuses for the organization."""
+    return RAGDriftService.list_baselines(
+        organization_id=context.organization.id,
+        db=db,
+    )
+
+
+@router.post("/drift/check", response_model=RAGDriftCheckResponse, status_code=status.HTTP_200_OK)
+def trigger_rag_drift_check(
+    data: Optional[RAGDriftCheckRequest] = None,
+    context: TenantContext = Depends(require_permission(Permission.DOCUMENTS_READ)),
+    db: Session = Depends(get_db),
+):
+    """Run on-demand or scheduled RAG drift & regression check across pinned baselines."""
+    actor_id = context.user.id if context.user else "system"
+    actor_email = context.user.email if context.user else "scheduler@bytherix.com"
+    doc_id = data.document_id if data else None
+    return RAGDriftService.run_drift_check(
+        organization_id=context.organization.id,
+        db=db,
+        document_id=doc_id,
+        user_email=actor_email,
+        user_id=actor_id,
     )
 
 

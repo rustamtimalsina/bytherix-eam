@@ -93,6 +93,7 @@ import { EmailSynthesisModal } from "@/components/EmailSynthesisModal";
 import { SlideDeckPreviewModal } from "@/components/SlideDeckPreviewModal";
 import { RAGBenchmarkModal } from "@/components/RAGBenchmarkModal";
 import { BulkAuditModal } from "@/components/BulkAuditModal";
+import { RAGDriftModal } from "@/components/RAGDriftModal";
 import { ModelArenaPlayground } from "@/components/ModelArenaPlayground";
 import { KnowledgeGraphViewer } from "@/components/KnowledgeGraphViewer";
 import { DocumentScopeSelector } from "@/components/DocumentScopeSelector";
@@ -318,6 +319,7 @@ export default function DashboardPage() {
   // Automated RAG Triad Evaluation Benchmark Suite state
   const [isBenchmarkModalOpen, setIsBenchmarkModalOpen] = useState(false);
   const [isBulkAuditModalOpen, setIsBulkAuditModalOpen] = useState(false);
+  const [isRagDriftModalOpen, setIsRagDriftModalOpen] = useState(false);
   const [expandedAgentStepId, setExpandedAgentStepId] = useState<string | null>(null);
   const [benchmarkDoc, setBenchmarkDoc] = useState<{ id: string; title: string; filename?: string } | null>(null);
 
@@ -1992,15 +1994,26 @@ const loadChatSessions = async () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {documents.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setIsBulkAuditModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-xs border border-emerald-500/20 transition-all cursor-pointer active:scale-95"
-                      title="Run workspace-wide RAG + DLP compliance audit and export SOC-2 PDF"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Bulk Audit</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIsBulkAuditModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-xs border border-emerald-500/20 transition-all cursor-pointer active:scale-95"
+                        title="Run workspace-wide RAG + DLP compliance audit and export SOC-2 PDF"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Bulk Audit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsRagDriftModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-semibold text-xs border border-amber-500/20 transition-all cursor-pointer active:scale-95"
+                        title="Monitor pinned RAG Triad baselines for grounding regressions"
+                      >
+                        <Activity className="w-3.5 h-3.5" />
+                        <span>RAG Drift</span>
+                      </button>
+                    </>
                   )}
                   {canUploadDocs && (
                     <button
@@ -6205,6 +6218,12 @@ const loadChatSessions = async () => {
       <BulkAuditModal
         isOpen={isBulkAuditModalOpen}
         onClose={() => setIsBulkAuditModalOpen(false)}
+      />
+
+      {/* Scheduled RAG Drift & Regression Monitor Modal */}
+      <RAGDriftModal
+        isOpen={isRagDriftModalOpen}
+        onClose={() => setIsRagDriftModalOpen(false)}
       />
 
       {/* MLOps Model Promotion Safety Gate & Benchmark Modal */}

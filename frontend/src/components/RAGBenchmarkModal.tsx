@@ -18,6 +18,7 @@ import {
   Cpu,
   Clock,
   Sparkles,
+  Pin,
 } from "lucide-react";
 import { DocumentBenchmarkResponse, BenchmarkProbeResult, api } from "@/lib/api";
 
@@ -36,6 +37,8 @@ export const RAGBenchmarkModal: React.FC<RAGBenchmarkModalProps> = ({
   documentTitle,
   documentFilename,
 }) => {
+  const [isPinningBaseline, setIsPinningBaseline] = useState(false);
+  const [baselinePinnedMsg, setBaselinePinnedMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [benchmarkData, setBenchmarkData] = useState<DocumentBenchmarkResponse | null>(null);
@@ -427,15 +430,37 @@ export const RAGBenchmarkModal: React.FC<RAGBenchmarkModalProps> = ({
             <span>Audited & Stamped by Bytherix Verification Engine</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {benchmarkData && (
-              <button
-                onClick={downloadCertificate}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white transition shadow-sm"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export Attestation JSON</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setIsPinningBaseline(true);
+                    setBaselinePinnedMsg(null);
+                    try {
+                      await api.pinRagDriftBaseline(documentId, 0.05);
+                      setBaselinePinnedMsg("Baseline Pinned");
+                    } catch {
+                      setBaselinePinnedMsg("Pin Failed");
+                    } finally {
+                      setIsPinningBaseline(false);
+                    }
+                  }}
+                  disabled={isPinningBaseline}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition disabled:opacity-50"
+                >
+                  <Pin className="w-3.5 h-3.5" />
+                  <span>{baselinePinnedMsg || (isPinningBaseline ? "Pinning..." : "Pin Drift Baseline")}</span>
+                </button>
+                <button
+                  onClick={downloadCertificate}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white transition shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export Attestation JSON</span>
+                </button>
+              </>
             )}
             <button
               onClick={onClose}
