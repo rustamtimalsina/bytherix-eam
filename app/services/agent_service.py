@@ -11,6 +11,8 @@ from app.db.models.document import Document
 from app.db.models.chunk import DocumentChunk
 from app.services.usage_service import check_token_quota, get_usage_summary, record_usage
 from app.services.retrieval_service import query_rag
+from app.services.dlp_service import DLPShieldService
+from app.services.policy_service import PolicyService
 from app.schemas.agent import (
     WorkflowDefinition,
     AgentExecutionSummary,
@@ -106,6 +108,28 @@ def start_agent_workflow(
     """
     # Verify quota before starting
     check_token_quota(organization_id=organization_id, db=db)
+
+    # Enforce workspace guardrail policy on agent prompts when enabled
+    policy = PolicyService.get_or_create_policy(db, organization_id)
+    if policy.enforce_on_agents:
+        matched_topic = PolicyService.check_blocked_topic(input_prompt, policy.blocked_topics or [])
+        if matched_topic:
+            AuditService.record_event(
+                db=db,
+                organization_id=organization_id,
+                action="security.guardrail_topic_blocked",
+                resource_type="agent_execution",
+                actor_id=user_id,
+                severity="warning",
+                details={"matched_topic": matched_topic, "workflow_name": workflow_name},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Blocked by workspace guardrail policy: restricted topic '{matched_topic}'.",
+            )
+        dlp_res = DLPShieldService.scan_and_mask(input_prompt, custom_rules=policy.custom_dlp_rules)
+        if dlp_res.is_masked:
+            input_prompt = dlp_res.masked_text
 
     # Find workflow definition
     wf_key = workflow_name.lower().replace(" ", "_")

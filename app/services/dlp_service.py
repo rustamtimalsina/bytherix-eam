@@ -72,7 +72,11 @@ class DLPShieldService:
     }
 
     @classmethod
-    def scan_and_mask(cls, text: str) -> DLPResult:
+    def scan_and_mask(
+        cls,
+        text: str,
+        custom_rules: Optional[List[Dict[str, Any]]] = None,
+    ) -> DLPResult:
         """
         Inspect text for sensitive secrets and PII.
         Replaces each match with a semantic placeholder like [REDACTED_API_KEY_1].
@@ -278,6 +282,44 @@ class DLPShieldService:
                     start_pos=match.start(),
                     end_pos=match.end()
                 ))
+
+        # 9. Tenant-Configured Custom Enterprise Regex Rules
+        if custom_rules:
+            for rule in custom_rules:
+                if not rule.get("enabled", True):
+                    continue
+                pat_str = rule.get("pattern", "")
+                if not pat_str:
+                    continue
+                rule_name = (
+                    re.sub(r"[^A-Za-z0-9_]+", "_", str(rule.get("name", "CUSTOM")))
+                    .upper()
+                    .strip("_")
+                    or "CUSTOM"
+                )
+                try:
+                    compiled = re.compile(pat_str)
+                except re.error:
+                    continue
+                for match in compiled.finditer(text):
+                    if is_claimed(match.start(), match.end()):
+                        continue
+                    raw = match.group(0)
+                    if not raw or raw.startswith("[REDACTED"):
+                        continue
+                    claimed_spans.append((match.start(), match.end()))
+                    categories_found.add(rule_name)
+                    entity_counters[rule_name] = entity_counters.get(rule_name, 0) + 1
+                    placeholder = f"[REDACTED_{rule_name}_{entity_counters[rule_name]}]"
+                    masked_text = masked_text.replace(raw, placeholder, 1)
+                    preview = f"{raw[:2]}***{raw[-2:]}" if len(raw) > 5 else "***"
+                    entities.append(DLPEntity(
+                        category=rule_name,
+                        masked_placeholder=placeholder,
+                        redacted_preview=preview,
+                        start_pos=match.start(),
+                        end_pos=match.end()
+                    ))
 
         is_masked = len(entities) > 0
         if is_masked:

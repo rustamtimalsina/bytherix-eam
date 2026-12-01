@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models.chunk import DocumentChunk
 from app.db.models.document import Document
+from app.services.policy_service import PolicyService
 from app.integrations.embeddings.provider import embedding_provider
 from app.integrations.llm.provider import llm_provider
 from app.integrations.object_storage.s3 import storage_service
@@ -252,6 +253,17 @@ def query_rag(
     scored_chunks.sort(key=lambda x: x[0], reverse=True)
     top_chunks = scored_chunks[:top_k]
 
+    policy = PolicyService.get_or_create_policy(db, organization_id)
+    top_score = top_chunks[0][0] if top_chunks else 0.0
+    if policy.citation_strictness == "strict" and top_score < policy.min_similarity_threshold:
+        return ChatResponse(
+            answer=policy.refusal_message,
+            sources=[],
+            model=llm_provider.model,
+            prompt_tokens=len(question.split()),
+            completion_tokens=len(policy.refusal_message.split()),
+        )
+
     # 5. Build citations and context objects
     citations = []
     context_dicts = []
@@ -273,7 +285,8 @@ def query_rag(
     # 6. Call LLM to synthesize answer in clear, understandable language
     answer, prompt_toks, comp_toks = llm_provider.generate_grounded_answer(
         question=question,
-        context_chunks=context_dicts
+        context_chunks=context_dicts,
+        system_prompt_override=policy.system_prompt_override,
     )
 
     return ChatResponse(
@@ -395,6 +408,17 @@ def stream_query_rag(
     scored_chunks.sort(key=lambda x: x[0], reverse=True)
     top_chunks = scored_chunks[:top_k]
 
+    policy = PolicyService.get_or_create_policy(db, organization_id)
+    top_score = top_chunks[0][0] if top_chunks else 0.0
+    if policy.citation_strictness == "strict" and top_score < policy.min_similarity_threshold:
+        yield ("citations", [])
+        words = policy.refusal_message.split(" ")
+        for i, w in enumerate(words):
+            token = w if i == len(words) - 1 else w + " "
+            yield ("token", token)
+        yield ("done", (len(question.split()), len(words), "bytherix-assistant"))
+        return
+
     citations = []
     context_dicts = []
     for score, chunk, doc_title in top_chunks:
@@ -430,7 +454,8 @@ def stream_query_rag(
     # 2. Stream tokens
     for event_type, data in llm_provider.generate_grounded_answer_stream(
         question=question,
-        context_chunks=context_dicts
+        context_chunks=context_dicts,
+        system_prompt_override=policy.system_prompt_override,
     ):
         if event_type == "token":
             yield ("token", data)

@@ -1,6 +1,6 @@
 import json
 from typing import List
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.schemas.chat import (
 )
 from app.services.audit_service import AuditService
 from app.services.dlp_service import DLPShieldService
+from app.services.policy_service import PolicyService
 from app.services.rag_eval_service import RAGEvaluationService
 from app.services.retrieval_service import query_rag, stream_query_rag
 from app.services.usage_service import check_token_quota, record_usage
@@ -76,6 +77,28 @@ def remove_chat_session(
     return {"success": True, "message": "Conversation session deleted"}
 
 
+def _enforce_chat_guardrails(db: Session, context: TenantContext, question: str):
+    """Check workspace blocked topics and run DLP with tenant custom regex rules."""
+    policy = PolicyService.get_or_create_policy(db, context.organization.id)
+    matched_topic = PolicyService.check_blocked_topic(question, policy.blocked_topics or [])
+    if matched_topic:
+        AuditService.record_event(
+            db=db,
+            organization_id=context.organization.id,
+            action="security.guardrail_topic_blocked",
+            resource_type="chat_query",
+            actor_email=context.user.email if context.user else "user@bytherix.com",
+            actor_id=context.user.id if context.user else None,
+            severity="warning",
+            details={"matched_topic": matched_topic},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Blocked by workspace guardrail policy: restricted topic '{matched_topic}'.",
+        )
+    return DLPShieldService.scan_and_mask(question, custom_rules=policy.custom_dlp_rules)
+
+
 @router.post("", response_model=ChatResponse, status_code=status.HTTP_200_OK)
 def chat_rag(
     data: ChatRequest,
@@ -88,8 +111,8 @@ def chat_rag(
     # 1. Quota enforcement
     check_token_quota(organization_id=context.organization.id, db=db)
 
-    # 2. Real-Time DLP PII & Secret Redaction (Section 12 & 15)
-    dlp_result = DLPShieldService.scan_and_mask(data.question)
+    # 2. Guardrail Topic Check + Real-Time DLP PII & Secret Redaction (Section 12 & 15)
+    dlp_result = _enforce_chat_guardrails(db, context, data.question)
     effective_question = dlp_result.masked_text if dlp_result.is_masked else data.question
 
     # 3. Get or create conversation session
@@ -219,8 +242,8 @@ def chat_rag_stream(
     # 1. Quota enforcement before starting stream
     check_token_quota(organization_id=context.organization.id, db=db)
 
-    # 2. Real-Time DLP PII & Secret Redaction (Section 12 & 15)
-    dlp_result = DLPShieldService.scan_and_mask(data.question)
+    # 2. Guardrail Topic Check + Real-Time DLP PII & Secret Redaction (Section 12 & 15)
+    dlp_result = _enforce_chat_guardrails(db, context, data.question)
     effective_question = dlp_result.masked_text if dlp_result.is_masked else data.question
 
     # 3. Get or create session

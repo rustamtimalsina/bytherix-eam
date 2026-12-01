@@ -148,6 +148,36 @@ export interface CustomRegexTestResponse {
   error_message: string | null;
 }
 
+export interface CustomDLPRuleItem {
+  id?: string;
+  name: string;
+  pattern: string;
+  enabled: boolean;
+}
+
+export interface WorkspacePolicyResponse {
+  id: string;
+  organization_id: string;
+  system_prompt_override: string;
+  citation_strictness: "strict" | "balanced" | "creative";
+  min_similarity_threshold: number;
+  refusal_message: string;
+  blocked_topics: string[];
+  custom_dlp_rules: CustomDLPRuleItem[];
+  enforce_on_agents: boolean;
+  updated_by?: string | null;
+}
+
+export interface WorkspacePolicyUpdateRequest {
+  system_prompt_override?: string;
+  citation_strictness?: "strict" | "balanced" | "creative";
+  min_similarity_threshold?: number;
+  refusal_message?: string;
+  blocked_topics?: string[];
+  custom_dlp_rules?: CustomDLPRuleItem[];
+  enforce_on_agents?: boolean;
+}
+
 export interface SourceCitation {
   document_id: string;
   document_title: string;
@@ -956,6 +986,23 @@ class ApiClient {
     return this.request<CustomRegexTestResponse>("/security/dlp/test-regex", {
       method: "POST",
       body: JSON.stringify(req),
+    });
+  }
+
+  async getWorkspacePolicy(): Promise<WorkspacePolicyResponse> {
+    return this.request<WorkspacePolicyResponse>("/security/policy");
+  }
+
+  async updateWorkspacePolicy(req: WorkspacePolicyUpdateRequest): Promise<WorkspacePolicyResponse> {
+    return this.request<WorkspacePolicyResponse>("/security/policy", {
+      method: "PUT",
+      body: JSON.stringify(req),
+    });
+  }
+
+  async resetWorkspacePolicy(): Promise<WorkspacePolicyResponse> {
+    return this.request<WorkspacePolicyResponse>("/security/policy/reset", {
+      method: "POST",
     });
   }
 

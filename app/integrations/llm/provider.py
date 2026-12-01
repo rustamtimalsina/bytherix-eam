@@ -47,7 +47,8 @@ class LLMProvider:
     def generate_grounded_answer(
         self,
         question: str,
-        context_chunks: List[Dict]
+        context_chunks: List[Dict],
+        system_prompt_override: Optional[str] = None,
     ) -> Tuple[str, int, int]:
         """
         Generate answer based strictly on retrieved source context in clear, understandable language.
@@ -69,13 +70,14 @@ class LLMProvider:
             content = chunk.get("content", "").strip()
             context_text += f"\n--- [Source {idx+1}: {doc_title}, Page {page}] ---\n{content}\n"
 
-        system_policy = (
+        default_system_policy = (
             "You are Bytherix Enterprise AI Assistant. Synthesize your answer in clear, professional, "
             "and understandable language with bold key points and bullet lists where appropriate. "
             "When the user asks for code (e.g. Python, cURL, JavaScript), provide complete, clean, "
             "production-ready code formatted inside markdown code blocks (e.g. ```python ... ```). "
             "Always cite retrieved documents as [Source: Document Name, Page X]."
         )
+        system_policy = (system_prompt_override or "").strip() or default_system_policy
 
         user_prompt = f"Context Information:\n{context_text}\n\nQuestion: {question}\n\nAnswer:"
 
@@ -191,7 +193,8 @@ class LLMProvider:
     def generate_grounded_answer_stream(
         self,
         question: str,
-        context_chunks: List[Dict]
+        context_chunks: List[Dict],
+        system_prompt_override: Optional[str] = None,
     ):
         """
         Stream tokens of the grounded answer in real-time with circuit-breaker protection.
@@ -207,13 +210,14 @@ class LLMProvider:
                 content = chunk.get("content", "").strip()
                 context_text += f"\n--- [Source {idx+1}: {doc_title}, Page {page}] ---\n{content}\n"
 
-            system_policy = (
+            default_system_policy = (
                 "You are Bytherix Enterprise AI Assistant. Synthesize your answer in clear, professional, "
                 "and understandable language with bold key points and bullet lists where appropriate. "
                 "When the user asks for code (e.g. Python, cURL, JavaScript), provide complete, clean, "
                 "production-ready code formatted inside markdown code blocks (e.g. ```python ... ```). "
                 "Always cite retrieved documents as [Source: Document Name, Page X]."
             )
+            system_policy = (system_prompt_override or "").strip() or default_system_policy
             user_prompt = f"Context Information:\n{context_text}\n\nQuestion: {question}\n\nAnswer:"
 
             stream_succeeded = False

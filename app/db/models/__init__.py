@@ -12,6 +12,7 @@ from app.db.models.model_registry import RegisteredModel, ModelVersion, Predicti
 from app.db.models.audit import AuditLog
 from app.db.models.dead_letter import DeadLetterJob
 from app.db.models.webhook import WebhookSubscription, WebhookDelivery
+from app.db.models.policy import WorkspacePolicy
 
 __all__ = [
     "Base",
@@ -33,4 +34,5 @@ __all__ = [
     "DeadLetterJob",
     "WebhookSubscription",
     "WebhookDelivery",
+    "WorkspacePolicy",
 ]
