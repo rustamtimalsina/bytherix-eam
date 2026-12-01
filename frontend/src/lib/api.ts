@@ -134,6 +134,34 @@ export interface DocumentBenchmarkResponse {
   compliance_attestation: string;
 }
 
+export interface BulkAuditDocumentSummary {
+  document_id: string;
+  document_title: string;
+  document_filename: string;
+  chunks_scanned: number;
+  composite_score: number;
+  average_groundedness: number;
+  grade: string;
+  dlp_findings_count: number;
+  dlp_categories: string[];
+}
+
+export interface BulkAuditResponse {
+  organization_id: string;
+  organization_name: string;
+  audited_at: string;
+  audited_by: string;
+  total_documents: number;
+  total_chunks_scanned: number;
+  average_composite_score: number;
+  average_groundedness: number;
+  overall_grade: string;
+  total_dlp_findings: number;
+  documents: BulkAuditDocumentSummary[];
+  compliance_attestation: string;
+  audit_event_id?: string | null;
+}
+
 export interface CustomRegexTestRequest {
   pattern: string;
   sample_text: string;
@@ -958,6 +986,33 @@ class ApiClient {
     return this.request<DocumentBenchmarkResponse>(`/documents/${documentId}/benchmark`, {
       method: "POST",
     });
+  }
+
+  // Bulk Workspace Knowledge Base Audit & SOC-2 Compliance Export
+  async runBulkAudit(): Promise<BulkAuditResponse> {
+    return this.request<BulkAuditResponse>("/documents/bulk-audit", {
+      method: "POST",
+    });
+  }
+
+  async exportBulkAuditPdf(): Promise<Blob> {
+    const token = this.getToken();
+    const headers: Record<string, string> = {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    const response = await fetch(`${this.getApiBaseUrl()}/documents/bulk-audit/export`, {
+      method: "POST",
+      headers,
+    });
+    if (!response.ok) {
+      let errMsg = "Failed to export bulk compliance audit PDF";
+      try {
+        const errData = await response.json();
+        errMsg = errData?.error?.message || errData?.detail || errMsg;
+      } catch {}
+      throw new Error(errMsg);
+    }
+    return await response.blob();
   }
 
   // Real-time SSE Notification Stream

@@ -139,3 +139,33 @@ class DocumentBenchmarkResponse(BaseModel):
     probes: List[BenchmarkProbeResult]
     compliance_attestation: str
 
+
+class BulkAuditDocumentSummary(BaseModel):
+    """Per-document summary inside a workspace-wide RAG + DLP compliance audit."""
+    document_id: str
+    document_title: str
+    document_filename: str
+    chunks_scanned: int
+    composite_score: float
+    average_groundedness: float
+    grade: str
+    dlp_findings_count: int
+    dlp_categories: List[str]
+
+
+class BulkAuditResponse(BaseModel):
+    """Workspace-wide bulk knowledge base RAG + DLP compliance audit report."""
+    organization_id: str
+    organization_name: str
+    audited_at: str
+    audited_by: str
+    total_documents: int
+    total_chunks_scanned: int
+    average_composite_score: float
+    average_groundedness: float
+    overall_grade: str
+    total_dlp_findings: int
+    documents: List[BulkAuditDocumentSummary]
+    compliance_attestation: str
+    audit_event_id: Optional[str] = None
+

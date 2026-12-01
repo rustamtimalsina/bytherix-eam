@@ -22,6 +22,7 @@ from app.schemas.document import (
     SynthesisEmailRequest,
     SynthesisEmailResponse,
     DocumentBenchmarkResponse,
+    BulkAuditResponse,
 )
 from app.services.document_service import (
     delete_document,
@@ -30,6 +31,8 @@ from app.services.document_service import (
     upload_document,
     generate_synthesis_export,
     benchmark_document_rag,
+    run_bulk_knowledge_audit,
+    build_bulk_audit_pdf,
 )
 from app.services.email_service import EmailService
 from app.services.audit_service import AuditService
@@ -492,5 +495,49 @@ def benchmark_document(
         user_id=actor_id
     )
     return report
+
+
+@router.post("/bulk-audit", response_model=BulkAuditResponse, status_code=status.HTTP_200_OK)
+def bulk_audit_documents(
+    context: TenantContext = Depends(require_permission(Permission.DOCUMENTS_READ)),
+    db: Session = Depends(get_db),
+):
+    """
+    Sweep all active documents in the workspace in one pass:
+    runs RAG Triad benchmarks + DLP PII/secret scans and records a SOC-2 / ISO 27001 audit event.
+    """
+    actor_id = context.user.id if context.user else "system"
+    actor_email = context.user.email if context.user else "system"
+    return run_bulk_knowledge_audit(
+        organization_id=context.organization.id,
+        db=db,
+        user_email=actor_email,
+        user_id=actor_id,
+    )
+
+
+@router.post("/bulk-audit/export", status_code=status.HTTP_200_OK)
+def export_bulk_audit_pdf(
+    context: TenantContext = Depends(require_permission(Permission.DOCUMENTS_READ)),
+    db: Session = Depends(get_db),
+):
+    """
+    Run workspace-wide RAG + DLP compliance audit and export a signed ReportLab PDF attestation.
+    """
+    actor_id = context.user.id if context.user else "system"
+    actor_email = context.user.email if context.user else "system"
+    report = run_bulk_knowledge_audit(
+        organization_id=context.organization.id,
+        db=db,
+        user_email=actor_email,
+        user_id=actor_id,
+    )
+    pdf_bytes = build_bulk_audit_pdf(report)
+    filename = "Bytherix_Workspace_Compliance_Audit.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 

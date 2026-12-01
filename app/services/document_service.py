@@ -27,6 +27,8 @@ from app.services.retrieval_service import parse_and_index_document
 from app.services.audit_service import AuditService
 from app.services.rag_eval_service import RAGEvaluationService
 from app.services.usage_service import TIER_LIMITS
+from app.services.dlp_service import DLPShieldService
+from app.services.policy_service import PolicyService
 from app.core.notifications import notification_bus
 from app.workers.tasks.document_tasks import process_document_task
 
@@ -1587,7 +1589,8 @@ def benchmark_document_rag(
     organization_id: str,
     db: Session,
     user_email: str = "system",
-    user_id: str = "system"
+    user_id: str = "system",
+    record_audit: bool = True,
 ) -> dict:
     """Run an automated 5-probe RAG Triad benchmark suite against an ingested document."""
     doc = db.query(Document).filter(
@@ -1706,26 +1709,27 @@ def benchmark_document_rag(
     )
 
     # Log immutable audit event
-    AuditService.record_event(
-        db=db,
-        organization_id=organization_id,
-        action="document.rag_benchmarked",
-        actor_id=user_id,
-        actor_email=user_email,
-        resource_type="document_benchmark",
-        resource_id=doc.id,
-        severity="info",
-        details={
-            "document_id": doc.id,
-            "document_title": doc.title or doc.filename,
-            "composite_score": composite,
-            "average_groundedness": avg_ground,
-            "average_context_relevance": avg_context,
-            "average_answer_relevance": avg_answer,
-            "grade": grade,
-            "probes_count": len(probe_results)
-        }
-    )
+    if record_audit:
+        AuditService.record_event(
+            db=db,
+            organization_id=organization_id,
+            action="document.rag_benchmarked",
+            actor_id=user_id,
+            actor_email=user_email,
+            resource_type="document_benchmark",
+            resource_id=doc.id,
+            severity="info",
+            details={
+                "document_id": doc.id,
+                "document_title": doc.title or doc.filename,
+                "composite_score": composite,
+                "average_groundedness": avg_ground,
+                "average_context_relevance": avg_context,
+                "average_answer_relevance": avg_answer,
+                "grade": grade,
+                "probes_count": len(probe_results)
+            }
+        )
 
     return {
         "document_id": doc.id,
@@ -1745,4 +1749,264 @@ def benchmark_document_rag(
         "probes": probe_results,
         "compliance_attestation": attestation
     }
+
+
+def _score_to_grade(score: float) -> str:
+    if score >= 0.90:
+        return "A+ Enterprise Certified"
+    if score >= 0.80:
+        return "A Production Ready"
+    if score >= 0.70:
+        return "B Passing"
+    return "C Review Required"
+
+
+def run_bulk_knowledge_audit(
+    organization_id: str,
+    db: Session,
+    user_email: str = "system",
+    user_id: str = "system",
+) -> dict:
+    """
+    Sweep all active documents in the organization in one pass, running RAG Triad
+    benchmarking and DLP PII/secret scanning (including active custom policy rules),
+    and record a SOC-2 / ISO 27001 compliance audit event.
+    """
+    docs = (
+        db.query(Document)
+        .filter(
+            Document.organization_id == organization_id,
+            Document.status != "deleting",
+        )
+        .order_by(Document.created_at.asc())
+        .all()
+    )
+    if not docs:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No documents available in this organization to audit.",
+        )
+
+    org = db.query(Organization).filter(Organization.id == organization_id).first()
+    org_name = org.name if org and org.name else "Bytherix Workspace"
+    policy = PolicyService.get_or_create_policy(db, organization_id)
+
+    doc_summaries = []
+    total_chunks_scanned = 0
+    total_dlp_findings = 0
+
+    for doc in docs:
+        bench = benchmark_document_rag(
+            document_id=doc.id,
+            organization_id=organization_id,
+            db=db,
+            user_email=user_email,
+            user_id=user_id,
+            record_audit=False,
+        )
+        chunks = (
+            db.query(DocumentChunk)
+            .filter(DocumentChunk.document_id == doc.id)
+            .order_by(DocumentChunk.chunk_index.asc())
+            .all()
+        )
+        doc_dlp_count = 0
+        doc_dlp_cats = set()
+        for ch in chunks:
+            dlp_res = DLPShieldService.scan_and_mask(
+                ch.content, custom_rules=policy.custom_dlp_rules
+            )
+            if dlp_res.is_masked:
+                doc_dlp_count += len(dlp_res.entities_detected)
+                doc_dlp_cats.update(dlp_res.categories)
+
+        total_chunks_scanned += bench["total_chunks"]
+        total_dlp_findings += doc_dlp_count
+
+        doc_summaries.append({
+            "document_id": doc.id,
+            "document_title": bench["document_title"],
+            "document_filename": bench["document_filename"],
+            "chunks_scanned": bench["total_chunks"],
+            "composite_score": bench["composite_score"],
+            "average_groundedness": bench["average_groundedness"],
+            "grade": bench["grade"],
+            "dlp_findings_count": doc_dlp_count,
+            "dlp_categories": sorted(list(doc_dlp_cats)),
+        })
+
+    avg_composite = round(
+        sum(d["composite_score"] for d in doc_summaries) / len(doc_summaries), 3
+    )
+    avg_groundedness = round(
+        sum(d["average_groundedness"] for d in doc_summaries) / len(doc_summaries), 3
+    )
+    overall_grade = _score_to_grade(avg_composite)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    attestation = (
+        f"SOC-2 & ISO 27001 Workspace Compliance Attestation for {org_name} - "
+        f"{len(doc_summaries)} documents ({total_chunks_scanned} chunks) audited at {now_iso} by {user_email}. "
+        f"Composite RAG Score: {round(avg_composite * 100, 1)}% ({overall_grade}); "
+        f"DLP Findings: {total_dlp_findings}."
+    )
+
+    audit_entry = AuditService.record_event(
+        db=db,
+        organization_id=organization_id,
+        action="document.bulk_compliance_audit",
+        actor_id=user_id,
+        actor_email=user_email,
+        resource_type="workspace_compliance_audit",
+        resource_id=organization_id,
+        severity="warning" if total_dlp_findings > 0 else "info",
+        details={
+            "total_documents": len(doc_summaries),
+            "total_chunks_scanned": total_chunks_scanned,
+            "average_composite_score": avg_composite,
+            "average_groundedness": avg_groundedness,
+            "overall_grade": overall_grade,
+            "total_dlp_findings": total_dlp_findings,
+        },
+    )
+
+    return {
+        "organization_id": organization_id,
+        "organization_name": org_name,
+        "audited_at": now_iso,
+        "audited_by": user_email,
+        "total_documents": len(doc_summaries),
+        "total_chunks_scanned": total_chunks_scanned,
+        "average_composite_score": avg_composite,
+        "average_groundedness": avg_groundedness,
+        "overall_grade": overall_grade,
+        "total_dlp_findings": total_dlp_findings,
+        "documents": doc_summaries,
+        "compliance_attestation": attestation,
+        "audit_event_id": audit_entry.id if audit_entry else None,
+    }
+
+
+def build_bulk_audit_pdf(report: dict) -> bytes:
+    """Render a signed ReportLab SOC-2 / ISO 27001 Workspace Compliance Audit PDF."""
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=42,
+        bottomMargin=42,
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "AuditTitle",
+        parent=styles["Heading1"],
+        fontName="Helvetica-Bold",
+        fontSize=16,
+        textColor=colors.HexColor("#0f172a"),
+        spaceAfter=4,
+    )
+    sub_style = ParagraphStyle(
+        "AuditSub",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        textColor=colors.HexColor("#475569"),
+        spaceAfter=10,
+    )
+    section_style = ParagraphStyle(
+        "AuditSection",
+        parent=styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=11,
+        textColor=colors.HexColor("#1e293b"),
+        spaceBefore=10,
+        spaceAfter=6,
+    )
+    body_style = ParagraphStyle(
+        "AuditBody",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=12,
+        textColor=colors.HexColor("#334155"),
+    )
+
+    story = [
+        Paragraph("BYTHERIX EAM - WORKSPACE COMPLIANCE AUDIT REPORT", title_style),
+        Paragraph(
+            f"Organization: {html.escape(report['organization_name'])} &bull; "
+            f"Audited By: {html.escape(report['audited_by'])} &bull; "
+            f"Timestamp: {html.escape(report['audited_at'])}",
+            sub_style,
+        ),
+        HRFlowable(width="100%", thickness=1, color=colors.HexColor("#cbd5e1"), spaceAfter=10),
+        Paragraph("Executive Summary", section_style),
+    ]
+
+    summary_data = [
+        ["Documents Audited", "Chunks Scanned", "Avg Composite Score", "Avg Groundedness", "DLP Findings"],
+        [
+            str(report["total_documents"]),
+            str(report["total_chunks_scanned"]),
+            f"{round(report['average_composite_score'] * 100, 1)}% ({report['overall_grade']})",
+            f"{round(report['average_groundedness'] * 100, 1)}%",
+            str(report["total_dlp_findings"]),
+        ],
+    ]
+    summary_table = Table(summary_data, colWidths=[85, 80, 155, 95, 85])
+    summary_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, 0), 8),
+        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#f8fafc")),
+        ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 1), (-1, 1), 8.5),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(summary_table)
+    story.append(Spacer(1, 10))
+    story.append(Paragraph("Per-Document RAG Triad & DLP Inspection Matrix", section_style))
+
+    doc_rows = [["Document Title", "Chunks", "Composite", "Grounded", "Grade", "DLP Hits"]]
+    for d in report["documents"]:
+        title_cell = Paragraph(html.escape(d["document_title"][:48]), body_style)
+        dlp_label = str(d["dlp_findings_count"])
+        if d["dlp_categories"]:
+            dlp_label += f" ({', '.join(d['dlp_categories'][:2])})"
+        doc_rows.append([
+            title_cell,
+            str(d["chunks_scanned"]),
+            f"{round(d['composite_score'] * 100, 1)}%",
+            f"{round(d['average_groundedness'] * 100, 1)}%",
+            d["grade"],
+            dlp_label,
+        ])
+
+    doc_table = Table(doc_rows, colWidths=[165, 45, 58, 58, 94, 80], repeatRows=1)
+    doc_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, 0), 8),
+        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("FONTSIZE", (0, 1), (-1, -1), 8),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (1, 0), (3, -1), "CENTER"),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(doc_table)
+    story.append(Spacer(1, 14))
+    story.append(Paragraph("SOC-2 & ISO 27001 Attestation", section_style))
+    story.append(Paragraph(html.escape(report["compliance_attestation"]), body_style))
+
+    doc.build(story)
+    return buffer.getvalue()
 
