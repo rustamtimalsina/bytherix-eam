@@ -318,6 +318,7 @@ export default function DashboardPage() {
   // Automated RAG Triad Evaluation Benchmark Suite state
   const [isBenchmarkModalOpen, setIsBenchmarkModalOpen] = useState(false);
   const [isBulkAuditModalOpen, setIsBulkAuditModalOpen] = useState(false);
+  const [expandedAgentStepId, setExpandedAgentStepId] = useState<string | null>(null);
   const [benchmarkDoc, setBenchmarkDoc] = useState<{ id: string; title: string; filename?: string } | null>(null);
 
   const handleOpenSlideDeckPreview = (docIds?: string[], content?: string, customTitle?: string) => {
@@ -3560,8 +3561,33 @@ const loadChatSessions = async () => {
                               boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.04)",
                             }}
                           >
-                          <div className="flex items-center justify-between font-mono text-[11px]">
-                            <span className="font-bold text-indigo-600 dark:text-indigo-400">Step {trace.step_number}</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-indigo-600 dark:text-indigo-400">Step {trace.step_number}</span>
+                              {typeof trace.latency_ms === "number" && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 text-[10px]">
+                                  {trace.latency_ms}ms
+                                </span>
+                              )}
+                              {typeof trace.tokens_used === "number" && trace.tokens_used > 0 && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 text-[10px]">
+                                  {trace.tokens_used} tok
+                                </span>
+                              )}
+                              {trace.guardrail_status && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    trace.guardrail_status === "masked"
+                                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                      : trace.guardrail_status === "awaiting_approval"
+                                      ? "bg-purple-500/15 text-purple-700 dark:text-purple-300"
+                                      : "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
+                                  }`}
+                                >
+                                  guardrail: {trace.guardrail_status}
+                                </span>
+                              )}
+                            </div>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${
                                 trace.status === "completed"
@@ -3582,12 +3608,61 @@ const loadChatSessions = async () => {
                           )}
 
                           {trace.tool_name && (
-                            <div className="p-2.5 rounded-lg bg-slate-100/80 dark:bg-black/40 border border-slate-200/60 dark:border-white/[0.04] font-mono text-[11px] space-y-1">
-                              <span className="text-indigo-600 dark:text-indigo-400 font-bold">
-                                🔧 Tool: {trace.tool_name}
-                              </span>
+                            <div className="p-2.5 rounded-lg bg-slate-100/80 dark:bg-black/40 border border-slate-200/60 dark:border-white/[0.04] font-mono text-[11px] space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-indigo-600 dark:text-indigo-400 font-bold">
+                                  🔧 Tool: {trace.tool_name}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedAgentStepId(
+                                      expandedAgentStepId === trace.id ? null : trace.id
+                                    )
+                                  }
+                                  className="px-2 py-0.5 rounded bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.1] text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                                >
+                                  {expandedAgentStepId === trace.id ? "Hide Trace I/O" : "Inspect I/O & Chunks"}
+                                </button>
+                              </div>
                               {trace.tool_output && (
-                                <p className="text-slate-600 dark:text-slate-400 mt-1">{trace.tool_output}</p>
+                                <p className="text-slate-600 dark:text-slate-400">{trace.tool_output}</p>
+                              )}
+
+                              {expandedAgentStepId === trace.id && (
+                                <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2 text-[10.5px]">
+                                  {trace.tool_input && (
+                                    <div>
+                                      <span className="text-slate-500 dark:text-slate-400 font-bold uppercase block mb-0.5">
+                                        Tool Input Payload
+                                      </span>
+                                      <pre className="p-2 rounded bg-white dark:bg-black/50 border border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-slate-300 overflow-x-auto">
+                                        {trace.tool_input}
+                                      </pre>
+                                    </div>
+                                  )}
+                                  {trace.retrieved_chunks && trace.retrieved_chunks.length > 0 && (
+                                    <div className="space-y-1.5">
+                                      <span className="text-slate-500 dark:text-slate-400 font-bold uppercase block">
+                                        Retrieved Grounding Chunks ({trace.retrieved_chunks.length})
+                                      </span>
+                                      {trace.retrieved_chunks.map((chk, cIdx) => (
+                                        <div
+                                          key={cIdx}
+                                          className="p-2 rounded bg-white dark:bg-black/50 border border-slate-200 dark:border-white/[0.06] space-y-0.5"
+                                        >
+                                          <div className="flex items-center justify-between text-indigo-600 dark:text-indigo-400 font-bold">
+                                            <span>{chk.document_title} (p.{chk.page_number})</span>
+                                            <span>{(chk.similarity_score * 100).toFixed(1)}% match</span>
+                                          </div>
+                                          <p className="text-slate-600 dark:text-slate-400 font-sans">
+                                            {chk.snippet}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
                               )}
                             </div>
                           )}

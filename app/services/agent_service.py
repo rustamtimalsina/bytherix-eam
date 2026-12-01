@@ -1,6 +1,7 @@
 from app.services.audit_service import AuditService
 from app.core.notifications import notification_bus
 import json
+import time
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
@@ -111,6 +112,7 @@ def start_agent_workflow(
 
     # Enforce workspace guardrail policy on agent prompts when enabled
     policy = PolicyService.get_or_create_policy(db, organization_id)
+    prompt_guardrail_status = "passed"
     if policy.enforce_on_agents:
         matched_topic = PolicyService.check_blocked_topic(input_prompt, policy.blocked_topics or [])
         if matched_topic:
@@ -130,6 +132,7 @@ def start_agent_workflow(
         dlp_res = DLPShieldService.scan_and_mask(input_prompt, custom_rules=policy.custom_dlp_rules)
         if dlp_res.is_masked:
             input_prompt = dlp_res.masked_text
+            prompt_guardrail_status = "masked"
 
     # Find workflow definition
     wf_key = workflow_name.lower().replace(" ", "_")
@@ -167,28 +170,51 @@ def start_agent_workflow(
     )
 
     # Step 1: Initial Reasoning & Quota Check
+    t0 = time.perf_counter()
+    step1_out = execute_tool("QuotaCheckTool", {}, organization_id, db)
+    step1_ms = max(1, int((time.perf_counter() - t0) * 1000))
     step1 = AgentStepTrace(
         execution_id=execution.id,
         step_number=1,
         thought=f"Analyzing prompt '{input_prompt}'. Initiating workflow '{matched_wf['name']}'. First checking organization quota.",
         tool_name="QuotaCheckTool",
         tool_input=json.dumps({"organization_id": organization_id}),
-        tool_output=execute_tool("QuotaCheckTool", {}, organization_id, db),
+        tool_output=step1_out,
         status="completed",
-        requires_approval=False
+        requires_approval=False,
+        latency_ms=step1_ms,
+        tokens_used=max(12, len(input_prompt.split()) + len(step1_out.split())),
+        guardrail_status=prompt_guardrail_status,
     )
     db.add(step1)
 
     # Step 2: Document Knowledge Search
+    t1 = time.perf_counter()
+    step2_out = execute_tool("DocumentSearchTool", {"query": input_prompt}, organization_id, db)
+    step2_ms = max(1, int((time.perf_counter() - t1) * 1000))
+    rag_preview = query_rag(organization_id=organization_id, question=input_prompt, top_k=3, document_ids=None, db=db)
+    step2_chunks = [
+        {
+            "document_title": s.document_title,
+            "page_number": s.page_number,
+            "similarity_score": s.similarity_score,
+            "snippet": s.snippet,
+        }
+        for s in rag_preview.sources
+    ]
     step2 = AgentStepTrace(
         execution_id=execution.id,
         step_number=2,
         thought=f"Searching tenant knowledge library for relevant domain concepts relating to '{input_prompt}'.",
         tool_name="DocumentSearchTool",
-        tool_input=json.dumps({"query": input_prompt}),
-        tool_output=execute_tool("DocumentSearchTool", {"query": input_prompt}, organization_id, db),
+        tool_input=json.dumps({"query": input_prompt, "top_k": 3}),
+        tool_output=step2_out,
         status="completed",
-        requires_approval=False
+        requires_approval=False,
+        latency_ms=step2_ms,
+        tokens_used=max(24, rag_preview.prompt_tokens + rag_preview.completion_tokens),
+        guardrail_status="passed",
+        retrieved_chunks_json=json.dumps(step2_chunks),
     )
     db.add(step2)
 
@@ -203,7 +229,10 @@ def start_agent_workflow(
             tool_input=json.dumps({"destination": "Enterprise S3 Compliance Archive", "format": "JSON+PDF"}),
             tool_output=None,
             status="pending_approval",
-            requires_approval=True
+            requires_approval=True,
+            latency_ms=1,
+            tokens_used=18,
+            guardrail_status="awaiting_approval",
         )
         db.add(step3)
 
@@ -226,15 +255,21 @@ def start_agent_workflow(
         )
     else:
         # Step 3: Audit Report Synthesis
+        t2 = time.perf_counter()
+        step3_out = execute_tool("KnowledgeAuditReportTool", {}, organization_id, db)
+        step3_ms = max(1, int((time.perf_counter() - t2) * 1000))
         step3 = AgentStepTrace(
             execution_id=execution.id,
             step_number=3,
             thought="Compiling finalized audit verification report and grounding metrics.",
             tool_name="KnowledgeAuditReportTool",
             tool_input=json.dumps({}),
-            tool_output=execute_tool("KnowledgeAuditReportTool", {}, organization_id, db),
+            tool_output=step3_out,
             status="completed",
-            requires_approval=False
+            requires_approval=False,
+            latency_ms=step3_ms,
+            tokens_used=max(20, len(step3_out.split())),
+            guardrail_status="passed",
         )
         db.add(step3)
 
@@ -400,20 +435,29 @@ def get_execution_detail(organization_id: str, execution_id: str, db: Session) -
     except Exception:
         prompt = ""
 
-    formatted_traces = [
-        AgentStepTraceResponse(
-            id=t.id,
-            step_number=t.step_number,
-            thought=t.thought,
-            tool_name=t.tool_name,
-            tool_input=t.tool_input,
-            tool_output=t.tool_output,
-            status=t.status,
-            requires_approval=t.requires_approval,
-            created_at=t.created_at
+    formatted_traces = []
+    for t in traces:
+        try:
+            chunks = json.loads(t.retrieved_chunks_json) if t.retrieved_chunks_json else []
+        except Exception:
+            chunks = []
+        formatted_traces.append(
+            AgentStepTraceResponse(
+                id=t.id,
+                step_number=t.step_number,
+                thought=t.thought,
+                tool_name=t.tool_name,
+                tool_input=t.tool_input,
+                tool_output=t.tool_output,
+                status=t.status,
+                requires_approval=t.requires_approval,
+                latency_ms=getattr(t, "latency_ms", 0) or 0,
+                tokens_used=getattr(t, "tokens_used", 0) or 0,
+                guardrail_status=getattr(t, "guardrail_status", "passed") or "passed",
+                retrieved_chunks=chunks,
+                created_at=t.created_at,
+            )
         )
-        for t in traces
-    ]
 
     return AgentExecutionDetail(
         id=execution.id,

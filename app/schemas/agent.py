@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -26,6 +26,10 @@ class AgentStepTraceResponse(BaseModel):
     tool_output: Optional[str] = None
     status: str
     requires_approval: bool
+    latency_ms: int = 0
+    tokens_used: int = 0
+    guardrail_status: str = "passed"
+    retrieved_chunks: List[Dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
 
 

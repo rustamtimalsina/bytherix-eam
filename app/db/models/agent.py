@@ -68,6 +68,10 @@ class AgentStepTrace(Base):
         nullable=False
     )  # "completed" | "pending_approval" | "rejected" | "failed"
     requires_approval: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tokens_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    guardrail_status: Mapped[str] = mapped_column(String(32), default="passed", nullable=False)
+    retrieved_chunks_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Relationships
     execution: Mapped["AgentExecution"] = relationship(

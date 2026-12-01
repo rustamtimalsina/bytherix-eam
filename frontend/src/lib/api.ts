@@ -241,6 +241,13 @@ export interface WorkflowDefinition {
   has_approval_gate: boolean;
 }
 
+export interface AgentRetrievedChunk {
+  document_title: string;
+  page_number: number;
+  similarity_score: number;
+  snippet: string;
+}
+
 export interface AgentStepTraceItem {
   id: string;
   step_number: number;
@@ -250,6 +257,10 @@ export interface AgentStepTraceItem {
   tool_output: string | null;
   status: string;
   requires_approval: boolean;
+  latency_ms?: number;
+  tokens_used?: number;
+  guardrail_status?: string;
+  retrieved_chunks?: AgentRetrievedChunk[];
   created_at: string;
 }
 
