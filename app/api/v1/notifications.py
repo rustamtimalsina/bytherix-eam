@@ -47,7 +47,7 @@ async def notifications_stream(
         )
 
     user_id = payload.get("sub")
-    target_org_id = x_organization_id or payload.get("organization_id")
+    target_org_id = x_organization_id or payload.get("org") or payload.get("organization_id")
 
     if not target_org_id:
         membership = db.query(Membership).filter(

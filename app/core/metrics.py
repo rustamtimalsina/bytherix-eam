@@ -148,10 +148,12 @@ class InMemoryMetricsRegistry:
         organization_id: str,
         tokens: int,
     ):
-        """Record LLM token consumption into Prometheus counters."""
+        """Record LLM token consumption into Prometheus counters with pseudonymized tenant label."""
+        import hashlib
+        tenant_hash = hashlib.sha256(str(organization_id).encode("utf-8")).hexdigest()[:12]
         labels = (
             ("model", model),
-            ("organization_id", str(organization_id)),
+            ("tenant_hash", tenant_hash),
         )
         with self._lock:
             key = ("token_usage_total", labels)

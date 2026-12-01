@@ -49,14 +49,29 @@ def get_current_user(
         if dev_user:
             return dev_user
 
-    # Check API key if provided
+  # Check API key if provided
     if x_api_key_str:
         hashed = hash_api_key(x_api_key_str)
-        key_record = db.query(APIKey).filter(APIKey.key_hash == hashed, APIKey.is_active == True).first()
-        if key_record and key_record.created_by_user_id:
-            user = db.query(User).filter(User.id == key_record.created_by_user_id, User.is_active == True).first()
-            if user:
-                return user
+        key_record = db.query(APIKey).filter(
+            APIKey.key_hash == hashed,
+            APIKey.is_revoked == False
+        ).first()
+        if key_record:
+            if key_record.expires_at:
+                exp = key_record.expires_at
+                now = datetime.now(timezone.utc) if exp.tzinfo else datetime.now()
+                if exp < now:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="API key has expired"
+                    )
+            if key_record.user_id:
+                user = db.query(User).filter(
+                    User.id == key_record.user_id,
+                    User.is_active == True
+                ).first()
+                if user:
+                    return user
 
     if not auth_str:
         raise HTTPException(

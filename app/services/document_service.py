@@ -26,6 +26,7 @@ from app.integrations.object_storage.s3 import storage_service
 from app.services.retrieval_service import parse_and_index_document
 from app.services.audit_service import AuditService
 from app.services.rag_eval_service import RAGEvaluationService
+from app.services.usage_service import TIER_LIMITS
 from app.core.notifications import notification_bus
 from app.workers.tasks.document_tasks import process_document_task
 
@@ -90,17 +91,21 @@ def upload_document(
     title: str | None = None
 ) -> Document:
     """Validate, store, and enqueue document for ingestion (Section 8.1.1 & 7.4)."""
-    # 0. Quota enforcement before costly storage/embedding work (Section 7.4)
+    # 0. Plan-aware quota enforcement before costly storage/embedding work (Section 7.4)
+    org = db.query(Organization).filter(Organization.id == organization_id).first()
+    plan_tier = (org.plan_tier if org and org.plan_tier else "starter").lower()
+    tier_cfg = TIER_LIMITS.get(plan_tier, TIER_LIMITS["starter"])
+    max_documents = tier_cfg.get("documents_limit", tier_cfg.get("documents", 5))
+
     active_docs_count = db.query(Document).filter(
         Document.organization_id == organization_id,
         Document.status != "deleting"
     ).count()
 
-    MAX_FREE_DOCUMENTS = 5
-    if active_docs_count >= MAX_FREE_DOCUMENTS:
+    if active_docs_count >= max_documents:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Plan quota exceeded: Free tier allows up to {MAX_FREE_DOCUMENTS} documents ({active_docs_count} currently stored). Please upgrade your plan or delete existing documents to upload more."
+            detail=f"Plan quota exceeded: '{plan_tier}' tier allows up to {max_documents} documents ({active_docs_count} currently stored). Please upgrade your plan or delete existing documents to upload more."
         )
 
     # 1. Read file bytes and validate magic bytes (Must be valid PDF)

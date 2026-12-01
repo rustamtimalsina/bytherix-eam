@@ -1104,8 +1104,11 @@ export default function DashboardPage() {
       return;
     }
 
-    if (documents.length >= 5) {
-      setUploadError("Plan quota exceeded: Free tier allows up to 5 documents. Please delete an existing document or upgrade your plan to upload more.");
+    const docLimit = usage?.documents_limit ?? 5;
+    if (documents.length >= docLimit) {
+      setUploadError(
+        `Plan quota exceeded: Current plan allows up to ${docLimit} documents. Please delete an existing document or upgrade your plan to upload more.`
+      );
       return;
     }
 
@@ -1886,13 +1889,13 @@ const loadChatSessions = async () => {
                           {uploadingFileName}
                         </p>
                       </div>
-                    ) : documents.length >= 5 ? (
+                    ) : documents.length >= (usage?.documents_limit ?? 5) ? (
                       <div className="space-y-1">
                         <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                          Plan Quota Reached (5/5 Documents)
+                          Plan Quota Reached ({documents.length}/{usage?.documents_limit ?? 5} Documents)
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Free tier limit reached. Remove an existing document below to ingest a new one.
+                          Plan limit reached. Remove an existing document below or upgrade your plan to ingest more.
                         </p>
                       </div>
                     ) : (
@@ -1980,7 +1983,7 @@ const loadChatSessions = async () => {
                       Ingested Knowledge Assets
                     </h3>
                     <span className="whitespace-nowrap shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/[0.08]">
-                      {documents.length} / 5
+                      {documents.length} / {usage?.documents_limit ?? 5}
                     </span>
                   </div>
                 </div>

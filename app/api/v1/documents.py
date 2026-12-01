@@ -259,7 +259,7 @@ def download_document(
     try:
         payload = decode_token(raw_token)
         user_id = payload.get("sub")
-        org_id = payload.get("org_id")
+        org_id = payload.get("org") or payload.get("org_id") or payload.get("organization_id")
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

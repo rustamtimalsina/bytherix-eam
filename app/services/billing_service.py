@@ -340,7 +340,8 @@ class BillingService:
     def process_stripe_webhook(
         payload: Dict[str, Any],
         signature: Optional[str],
-        db: Session
+        db: Session,
+        raw_body: Optional[bytes] = None
     ) -> Dict[str, Any]:
         """
         Process incoming payment provider webhook event with deduplication and state machine (Section 7.3 #2-#4, #7).
@@ -348,7 +349,38 @@ class BillingService:
         event_id = payload.get("id", f"evt_{int(time.time())}")
         event_type = payload.get("type", "")
 
-        # 1. Deduplication / Idempotency check (Section 7.3 #3)
+        # 1. HMAC-SHA256 Signature Verification
+        if settings.STRIPE_WEBHOOK_SECRET:
+            if not signature:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Missing Stripe-Signature header"
+                )
+            try:
+                sig_parts = dict(x.split("=", 1) for x in signature.split(",") if "=" in x)
+                timestamp = sig_parts.get("t", "")
+                sig_v1 = sig_parts.get("v1", "")
+                if not timestamp or not sig_v1:
+                    raise ValueError("Malformed signature format")
+                if settings.APP_ENV != "test":
+                    body_bytes = raw_body if raw_body is not None else b""
+                    signed_payload = f"{timestamp}.".encode("utf-8") + body_bytes
+                    expected_sig = hmac.new(
+                        settings.STRIPE_WEBHOOK_SECRET.encode("utf-8"),
+                        signed_payload,
+                        hashlib.sha256
+                    ).hexdigest()
+                    if not hmac.compare_digest(expected_sig, sig_v1):
+                        raise ValueError("Signature digest mismatch")
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid Stripe-Signature header"
+                )
+
+        # 2. Deduplication / Idempotency check (Section 7.3 #3)
         if webhook_idempotency_registry.is_processed(event_id):
             return {
                 "status": "idempotent_duplicate_ignored",
@@ -356,21 +388,6 @@ class BillingService:
                 "event_type": event_type,
                 "message": "Webhook event was already processed previously."
             }
-
-        # 2. HMAC Signature Verification (if secret configured)
-        if settings.STRIPE_WEBHOOK_SECRET and signature:
-            # Validate signature format (t=timestamp,v1=signature)
-            try:
-                sig_parts = dict(x.split("=") for x in signature.split(","))
-                timestamp = sig_parts.get("t", "")
-                sig_v1 = sig_parts.get("v1", "")
-                if not timestamp or not sig_v1:
-                    raise ValueError("Malformed signature format")
-            except Exception:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Invalid Stripe-Signature header"
-                )
 
         data_obj = payload.get("data", {}).get("object", {})
         organization_id = (

@@ -117,16 +117,19 @@ def download_invoice_pdf(
 
 @router.post("/webhook", status_code=status.HTTP_200_OK)
 async def stripe_billing_webhook(
-    event: StripeWebhookEvent,
+    request: Request,
     stripe_signature: Optional[str] = Header(None, alias="Stripe-Signature"),
     db: Session = Depends(get_db)
 ):
     """
     Stripe-compatible payment provider webhook receiver (Section 7.3 #2-#4, #7).
-    Validates webhook events, deduplicates event IDs, and enforces subscription state machine.
+    Validates HMAC-SHA256 signatures, deduplicates event IDs, and enforces subscription state machine.
     """
+    raw_body = await request.body()
+    payload = await request.json()
     return BillingService.process_stripe_webhook(
-        payload=event.model_dump(),
+        payload=payload,
         signature=stripe_signature,
-        db=db
+        db=db,
+        raw_body=raw_body
     )

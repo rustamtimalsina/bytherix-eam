@@ -73,7 +73,10 @@ def test_path_normalization_prevents_cardinality_explosion():
 
 
 def test_token_usage_metric_recording(client: TestClient):
-    """Verify token usage metrics are exported correctly to Prometheus."""
+    """Verify token usage metrics are exported correctly to Prometheus with hashed tenant ID."""
+    import hashlib
+    expected_hash = hashlib.sha256(b"org-acme-123").hexdigest()[:12]
+
     metrics_registry.record_token_usage(
         model="claude-3-5-sonnet",
         organization_id="org-acme-123",
@@ -85,7 +88,8 @@ def test_token_usage_metric_recording(client: TestClient):
 
     assert "# HELP token_usage_total" in content
     assert "# TYPE token_usage_total counter" in content
-    assert 'token_usage_total{model="claude-3-5-sonnet",organization_id="org-acme-123"} 1540' in content
+    assert f'token_usage_total{{model="claude-3-5-sonnet",tenant_hash="{expected_hash}"}} 1540' in content
+    assert "org-acme-123" not in content
 
 
 def test_dashboard_telemetry_endpoint_contract(client: TestClient):
