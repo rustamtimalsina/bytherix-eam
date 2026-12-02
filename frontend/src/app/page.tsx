@@ -3405,13 +3405,13 @@ const loadChatSessions = async () => {
 
             {/* Dual-Pane Execution Trace & History Monitor */}
             <div
-              className="card-depth-3d flex flex-col md:flex-row h-[600px] rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08]"
+              className="card-depth-3d flex flex-col md:flex-row min-h-[600px] md:h-[600px] rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08]"
               style={{
                 boxShadow: "0 20px 40px -15px rgba(0, 0, 0, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.08)",
               }}
             >
               {/* Left Column: Execution History */}
-              <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#070b14] flex flex-col shrink-0">
+              <div className="w-full md:w-72 max-h-56 md:max-h-none border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#070b14] flex flex-col shrink-0">
                 <div className="p-3.5 border-b border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Execution Audit Log ({executions.length})
