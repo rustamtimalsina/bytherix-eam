@@ -2478,7 +2478,7 @@ const loadChatSessions = async () => {
 
         {/* TAB 2: RAG AI CHATROOM (Precision Perplexity-Tier Redesign) */}
         {activeTab === "chat" && (
-          <div className="space-y-6 pb-24 sm:pb-28">
+          <div className="space-y-6 pb-28 sm:pb-32">
             <div
               className="card-depth-3d relative flex flex-col md:flex-row h-[calc(100vh-190px)] min-h-[500px] max-h-[680px] rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08]"
               style={{
