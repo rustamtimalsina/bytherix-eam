@@ -10,6 +10,14 @@ A modular, multi-tenant enterprise platform designed to let organizations secure
 
 ---
 
+## 🌐 Live Cloud Staging
+
+- **Frontend Console (Vercel):** https://bytherix-eam-r46z.vercel.app
+- **Backend API & Swagger Docs (Render):** https://bytherix-eam-api.onrender.com/docs
+- **Database:** Neon PostgreSQL + `pgvector`
+
+---
+
 ## 🏛 Architecture & Product Modules
 
 1. **Enterprise AI Intelligence (RAG & Knowledge)**:
