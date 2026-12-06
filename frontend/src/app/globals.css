@@ -400,9 +400,26 @@ html.light .holo-citation {
   color: #334155;
 }
 
-html.light header {
+html.light header:not([data-auth-header="true"]) {
   background: rgba(255, 255, 255, 0.85) !important;
   border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Keep browser autofill consistent with light/dark theme */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0f172a;
+  -webkit-box-shadow: 0 0 0 1000px #f8fafc inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc;
+  -webkit-box-shadow: 0 0 0 1000px #070b16 inset;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 html.light nav[aria-label="Platform navigation dock"] {
