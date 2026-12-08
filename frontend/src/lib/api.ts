@@ -61,6 +61,7 @@ export interface DocumentItem {
   checksum: string;
   status: "queued" | "processing" | "indexed" | "failed" | "deleting";
   page_count: number | null;
+  version?: number;
   error_message: string | null;
   created_at: string;
   updated_at: string;
@@ -1052,6 +1053,12 @@ class ApiClient {
     });
   }
 
+  async reindexDocument(documentId: string): Promise<DocumentItem> {
+    return this.request<DocumentItem>(`/documents/${documentId}/reindex`, {
+      method: "POST",
+    });
+  }
+
   async exportBulkAuditPdf(): Promise<Blob> {
     const token = this.getToken();
     const headers: Record<string, string> = {
@@ -1257,6 +1264,13 @@ export interface ObservabilityTelemetryResponse {
     endpoint: string;
     requests: number;
   }>;
+  circuit_breaker?: {
+    name?: string;
+    state: "CLOSED" | "OPEN" | "HALF_OPEN" | string;
+    failure_count: number;
+    success_count?: number;
+    total_trips?: number;
+  };
 }
 
 export const api = new ApiClient();

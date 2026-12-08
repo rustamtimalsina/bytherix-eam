@@ -4,6 +4,7 @@ from typing import Any, Dict
 from app.core.metrics import metrics_registry
 from app.core.tenant_context import get_current_user
 from app.db.models.user import User
+from app.integrations.llm.provider import llm_provider
 
 router = APIRouter(prefix="/observability", tags=["Observability & Telemetry"])
 
@@ -19,7 +20,9 @@ def get_live_telemetry(
     - Status code distribution (2xx, 4xx, 5xx) and error rate percentage
     - System uptime and top endpoint traffic
     """
-    return metrics_registry.get_dashboard_telemetry()
+    data = metrics_registry.get_dashboard_telemetry()
+    data["circuit_breaker"] = llm_provider.get_circuit_metrics()
+    return data
 
 
 @router.get("/metrics")

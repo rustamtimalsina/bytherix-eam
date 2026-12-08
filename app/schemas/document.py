@@ -13,6 +13,7 @@ class DocumentOut(BaseModel):
     checksum: Optional[str] = None
     status: str
     page_count: int
+    version: int = 1
     error_message: Optional[str] = None
     created_at: datetime
     updated_at: datetime
@@ -24,6 +25,7 @@ class DocumentStatusOut(BaseModel):
     id: str
     status: str
     page_count: int
+    version: int = 1
     error_message: Optional[str] = None
 
 
